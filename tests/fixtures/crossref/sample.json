@@ -1,0 +1,272 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+    "facets": {},
+    "next-cursor": "MTAyNzU2ODcwMTAwMCwxMC4xMDE2JTJGMDAxNC01NzkzJTI4ODklMjk4MTgxNy00",
+    "total-results": 273664,
+    "items": [
+      {
+        "short-container-title": [
+          "FEBS Letters"
+        ],
+        "published-print": {
+          "date-parts": [
+            [
+              1994,
+              8
+            ]
+          ]
+        },
+        "abstract": "<jats:p>Male Wistar rats (15 weeks old), the ankle joints of one hindlimb of which were immobilized in the extended position for 12 days, were injected with salicylate as a trapping agent for hydroxyl radicals before sacrifice. Atrophied and contralateral soleus, typical slow red muscles were collected and their levels of 2,3‐dihydroxybenzoic acid (2,3‐DHB), one of the main reaction products formed by the attack of hydroxyl radical on salicylate, were determined using high‐performance liquid chromatography with an electrochemical detector. There was a significant increase in 2,3‐DHB in the atrophied muscle. This result strongly suggests the enhanced generation in vivo of hydroxyl radicals in atrophied muscle.</jats:p>",
+        "DOI": "10.1016/0014-5793(94)00641-5",
+        "type": "journal-article",
+        "is-referenced-by-count": 48,
+        "title": [
+          "Hydroxyl radical generation in skeletal muscle atrophied by immobilization"
+        ],
+        "author": [
+          {
+            "given": "Hisao",
+            "family": "Kondo",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Kohsuke",
+            "family": "Nishino",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "Yoshinori",
+            "family": "Itokawa",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "published-online": {
+          "date-parts": [
+            [
+              2001,
+              10,
+              18
+            ]
+          ]
+        },
+        "container-title": [
+          "FEBS Letters"
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              1994,
+              8
+            ]
+          ]
+        },
+        "URL": "https://doi.org/10.1016/0014-5793(94)00641-5",
+        "published": {
+          "date-parts": [
+            [
+              1994,
+              8
+            ]
+          ]
+        }
+      },
+      {
+        "short-container-title": [
+          "FEBS Letters"
+        ],
+        "published-print": {
+          "date-parts": [
+            [
+              1992,
+              7,
+              27
+            ]
+          ]
+        },
+        "abstract": "<jats:p>\n                    Transition metal ions, especially iron, appear to be important mediators of oxidative damage in vivo. Iron(II) reacts with H\n                    <jats:sub>2</jats:sub>\n                    O\n                    <jats:sub>2</jats:sub>\n                    to give more‐reactive radicals. On the basis of ESR spin‐trapping data with DMPO, supported by aromatic hydroxylation studies and patterns of DNA base modification, it is concluded that hydroxyl radical (OH\n                    <jats:sup>•</jats:sup>\n                    ) is likely to be the major damaging species formed in Fenton Systems under biologically‐relevant conditions (which include iron concentrations no higher than the micromolar range). Although reactive oxo‐iron species (such as ferryl and perferryl) may also be important,\n                    <jats:inline-graphic xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"graphic/feb2001457939280911y-math-si1.gif\" xlink:title=\"urn:x-wiley:00145793:media:feb2001457939280911y:feb2001457939280911y-math-si1\"/>\n                    chemical evidence for their formation and identity in biologically relevant Fenton systems is currently lacking. Studies at alkaline pH values show that iron(IV) and iron(V) species are highly oxidizing under those reaction conditions, with a pattern of reactivity different from that of OH\n                    <jats:sup>•</jats:sup>\n                    .\n                  </jats:p>",
+        "DOI": "10.1016/0014-5793(92)80911-y",
+        "type": "journal-article",
+        "is-referenced-by-count": 753,
+        "title": [
+          "Biologically relevant metal ion‐dependent hydroxyl radical generation An update"
+        ],
+        "author": [
+          {
+            "given": "Barry",
+            "family": "Halliwell",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          },
+          {
+            "given": "John M.C.",
+            "family": "Gutteridge",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "published-online": {
+          "date-parts": [
+            [
+              2002,
+              1,
+              16
+            ]
+          ]
+        },
+        "container-title": [
+          "FEBS Letters"
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              1992,
+              7,
+              27
+            ]
+          ]
+        },
+        "URL": "https://doi.org/10.1016/0014-5793(92)80911-y",
+        "published": {
+          "date-parts": [
+            [
+              1992,
+              7,
+              27
+            ]
+          ]
+        }
+      },
+      {
+        "short-container-title": [
+          "FEBS Letters"
+        ],
+        "published-print": {
+          "date-parts": [
+            [
+              1989,
+              10,
+              23
+            ]
+          ]
+        },
+        "abstract": "<jats:p>Diacylglycerol; Granulocyte/macrophage colony‐stimulating factor; Formyl‐methionyl‐leucyl‐phenylalanine; Human neutrophil; Respiratory burst</jats:p>",
+        "DOI": "10.1016/0014-5793(89)81817-4",
+        "type": "journal-article",
+        "is-referenced-by-count": 16,
+        "title": [
+          "Granulocyte/macrophage colony‐stimulating factor primes human neutrophils for increased diacylglycerol generation in response to chemoattractant"
+        ],
+        "author": [
+          {
+            "given": "Shiv Raj",
+            "family": "Tyagi",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Elliot F.",
+            "family": "Winton",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "J.David",
+            "family": "Lambeth",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          }
+        ],
+        "published-online": {
+          "date-parts": [
+            [
+              2001,
+              11,
+              19
+            ]
+          ]
+        },
+        "container-title": [
+          "FEBS Letters"
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              1989,
+              10,
+              23
+            ]
+          ]
+        },
+        "URL": "https://doi.org/10.1016/0014-5793(89)81817-4",
+        "published": {
+          "date-parts": [
+            [
+              1989,
+              10,
+              23
+            ]
+          ]
+        }
+      }
+    ],
+    "items-per-page": 3,
+    "query": {
+      "start-index": 0,
+      "search-terms": "retrieval augmented generation"
+    }
+  }
+}

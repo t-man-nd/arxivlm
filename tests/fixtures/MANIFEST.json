@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-13T05:09:38.947922+00:00",
+  "generator": "scripts/record_fixtures.py",
+  "max_fixture_bytes": 20480,
+  "sources": {
+    "arxiv": {
+      "endpoint": "https://export.arxiv.org/api/query",
+      "params": {
+        "search_query": "ti:\"Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks\" OR (cat:cs.CL AND jr:\"Transactions of the Association for Computational Linguistics\")",
+        "start": 0,
+        "max_results": 3,
+        "sortBy": "relevance"
+      },
+      "http_status": 200,
+      "fallback_used": false,
+      "record_count": 3,
+      "files": [
+        {
+          "path": "tests/fixtures/arxiv/sample.xml",
+          "bytes": 8308,
+          "sha256": "08839407fe40d6496452db8abe575b65142a8ff4a6e1226044beaa35176ae411"
+        }
+      ]
+    },
+    "openalex": {
+      "endpoint": "https://api.openalex.org/works",
+      "params": {
+        "search": "retrieval augmented generation",
+        "filter": "has_abstract:true,has_doi:true",
+        "per-page": 3,
+        "cursor": "*",
+        "mailto": "arxivlm-fixtures@example.org",
+        "select": "id,doi,title,display_name,publication_year,publication_date,ids,language,primary_location,type,authorships,cited_by_count,biblio,abstract_inverted_index"
+      },
+      "http_status": 200,
+      "fallback_used": false,
+      "record_count": 3,
+      "files": [
+        {
+          "path": "tests/fixtures/openalex/sample.json",
+          "bytes": 15787,
+          "sha256": "0bbe04cdb22b5b9ce599403692e2c6a58ab4bc44561dcf6dbbd063e357c54de0"
+        }
+      ]
+    },
+    "crossref": {
+      "endpoint": "https://api.crossref.org/works",
+      "params": {
+        "query": "retrieval augmented generation",
+        "filter": "has-abstract:true",
+        "rows": 3,
+        "cursor": "*",
+        "mailto": "arxivlm-fixtures@example.org",
+        "select": "DOI,title,abstract,author,container-title,short-container-title,published,published-print,published-online,issued,type,URL,is-referenced-by-count"
+      },
+      "http_status": 200,
+      "fallback_used": false,
+      "record_count": 3,
+      "files": [
+        {
+          "path": "tests/fixtures/crossref/sample.json",
+          "bytes": 8602,
+          "sha256": "128957bdad1041db435853e3c160c59642f1ded118a26cb12d9de2f239beaa7e"
+        }
+      ]
+    },
+    "pubmed": {
+      "endpoints": {
+        "esearch": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+        "efetch": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+      },
+      "params": {
+        "esearch": {
+          "db": "pubmed",
+          "term": "retrieval augmented generation[Title/Abstract]",
+          "retmode": "json",
+          "retmax": 3,
+          "usehistory": "y"
+        },
+        "efetch": {
+          "db": "pubmed",
+          "id": "43174381,43173735",
+          "retmode": "xml"
+        }
+      },
+      "http_status": {
+        "esearch": 200,
+        "efetch": 200
+      },
+      "fallback_used": false,
+      "record_count": 2,
+      "files": [
+        {
+          "path": "tests/fixtures/pubmed/esearch.json",
+          "bytes": 400,
+          "sha256": "2736fa58e012501d8cc3408e28d80a76c8e7a223bbc355f0cfeb02bd2cd16b07"
+        },
+        {
+          "path": "tests/fixtures/pubmed/efetch.xml",
+          "bytes": 13490,
+          "sha256": "df1fd6411a3470b1030fbc3c61d98c97318577a3ef77378dca487b236a9886fd"
+        }
+      ]
+    },
+    "semantic_scholar": {
+      "endpoint": "https://api.semanticscholar.org/graph/v1/paper/search/bulk",
+      "params": {
+        "query": "\"retrieval augmented generation\"",
+        "fields": "paperId,externalIds,title,abstract,venue,year,publicationDate,citationCount,authors,publicationTypes,journal"
+      },
+      "http_status": 200,
+      "fallback_used": false,
+      "note": "Recorded live from Semantic Scholar bulk search API.",
+      "record_count": 3,
+      "files": [
+        {
+          "path": "tests/fixtures/semantic_scholar/sample.json",
+          "bytes": 7916,
+          "sha256": "7f961f4a4d8a21ff160c2b830f502c4e7bd459e9db71a3e666958cf644f95257"
+        }
+      ]
+    }
+  }
+}
