@@ -368,3 +368,91 @@ def test_dedup_abstract_tiebreak_and_venue_hierarchy() -> None:
     assert len(merged_s2) == 1
     assert merged_s2[0].venue == "Semantic Scholar Conference Venue"
     assert merged_s2[0].abstract == same_len_ax
+
+
+def test_normalize_adversarial_edge_cases() -> None:
+    """Edge cases: unmatched parens in DOI, PDF arXiv URLs, degenerate inverted index, and author suffixes."""
+    from arxivlm.pipeline.normalize import (
+        extract_first_author_surname,
+        normalize_doi,
+        rebuild_inverted_index_abstract,
+        strip_arxiv_version,
+    )
+
+    # Unmatched closing parenthesis from markdown links, while balanced SICI parens remain intact
+    assert normalize_doi("https://doi.org/10.1000/xyz123).") == "10.1000/xyz123"
+    assert normalize_doi("<urn:doi:10.1016/0014-5793(92)80911-Y>") == "10.1016/0014-5793(92)80911-y"
+
+    # arXiv PDF URLs with version and .pdf extension
+    assert strip_arxiv_version("https://arxiv.org/pdf/2401.01234v2.pdf") == "2401.01234"
+    assert strip_arxiv_version("https://export.arxiv.org/pdf/hep-th/9901001v1.pdf") == "hep-th/9901001"
+
+    # Degenerate inverted index with empty tokens, empty position lists, or negative positions
+    assert rebuild_inverted_index_abstract({"": [0], "ignored": [], "bad": [-1]}) is None
+
+    # Generational suffixes and Unicode diacritics in author names
+    assert extract_first_author_surname(["John R. Smith Jr."]) == "smith"
+    assert extract_first_author_surname([AuthorIn(name="William H. Gates III")]) == "gates"
+    assert extract_first_author_surname([AuthorIn(name="Küttler, Heinrich")]) == "küttler"
+
+
+def test_dedup_non_merge_guards_and_author_orcid_enrichment() -> None:
+    """Dedup must NOT merge different surnames, years > 1 apart, or missing year/author; merges ORCIDs cleanly."""
+    from arxivlm.pipeline.dedup import dedup_and_merge
+
+    # Identical title + year, different first-author surname -> separate papers
+    p1 = PaperIn(
+        title="A Survey of Retrieval-Augmented Generation",
+        authors=[AuthorIn(name="Gao, Yunfan")],
+        first_published=date(2023, 12, 18),
+        source="arxiv",
+    )
+    p2 = PaperIn(
+        title="A Survey of Retrieval-Augmented Generation",
+        authors=[AuthorIn(name="Zhao, Penghao")],
+        first_published=date(2024, 2, 29),
+        source="arxiv",
+    )
+    # Identical title + surname, 2 years apart (|2021 - 2023| = 2 > 1) -> separate papers
+    p3 = PaperIn(
+        title="A Survey of Retrieval-Augmented Generation",
+        authors=[AuthorIn(name="Yunfan Gao")],
+        first_published=date(2021, 12, 18),
+        source="openalex",
+    )
+    # Identical generic title, missing authors or missing date -> must NOT fuzzy-merge
+    p_no_author_a = PaperIn(title="Editorial Introduction", first_published=date(2024, 1, 1), source="unknown")
+    p_no_author_b = PaperIn(title="Editorial Introduction", first_published=date(2024, 1, 2), source=" , unknown ")
+    p_no_year = PaperIn(
+        title="A Survey of Retrieval-Augmented Generation",
+        authors=[AuthorIn(name="Yunfan Gao")],
+        first_published=None,
+        source="semantic_scholar",
+    )
+
+    out = dedup_and_merge([p1, p2, p3, p_no_author_a, p_no_author_b, p_no_year])
+    assert len(out) == 6
+
+    # Equal min date tie-breaker prefers arxiv date_source; ORCID enriched onto fuller author list
+    with_full_authors = PaperIn(
+        title="Joint Biomedical RAG",
+        doi="10.1000/joint.2024",
+        first_published=date(2024, 5, 10),
+        date_source="semantic_scholar",
+        authors=[AuthorIn(name="Alice Chen"), AuthorIn(name="   "), AuthorIn(name="Bob Patel")],
+        source="semantic_scholar",
+    )
+    with_orcid_and_tie_date = PaperIn(
+        title="Joint Biomedical RAG",
+        doi="10.1000/joint.2024",
+        first_published=date(2024, 5, 10),
+        date_source="arxiv",
+        authors=[AuthorIn(name="Chen, Alice", orcid="0000-0001-2345-6789")],
+        source="arxiv",
+    )
+    merged = dedup_and_merge([with_full_authors, with_orcid_and_tie_date])
+    assert len(merged) == 1
+    assert merged[0].date_source == "arxiv"
+    assert len(merged[0].authors) == 2
+    assert merged[0].authors[0].name == "Alice Chen"
+    assert merged[0].authors[0].orcid == "0000-0001-2345-6789"

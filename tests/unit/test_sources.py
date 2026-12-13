@@ -433,3 +433,344 @@ async def test_pubmed_adapter_search_to_paper_and_batching(
                 assert len(id_val.split(",")) <= 200
             elif retmax_val is not None:
                 assert int(retmax_val) <= 200
+
+
+async def test_sources_empty_responses_do_not_advance_cursor(
+    fast_settings: Settings,
+    sample_plan: QueryPlan,
+) -> None:
+    """Empty responses from all 5 sources return items=[], next_cursor=None, and PubMed skips efetch."""
+    from arxivlm.sources.arxiv import ArxivAdapter
+    from arxivlm.sources.crossref import CrossrefAdapter
+    from arxivlm.sources.openalex import OpenAlexAdapter
+    from arxivlm.sources.pubmed import PubMedAdapter
+    from arxivlm.sources.semantic_scholar import SemanticScholarAdapter
+
+    empty_atom = (
+        b'<?xml version="1.0" encoding="UTF-8"?>'
+        b'<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">'
+        b"<opensearch:totalResults>0</opensearch:totalResults>"
+        b"<entry><id></id><title></title></entry>"
+        b"</feed>"
+    )
+
+    with respx.mock(assert_all_called=False) as router:
+        router.get("https://export.arxiv.org/api/query").mock(return_value=httpx.Response(200, content=empty_atom))
+        router.get("https://api.openalex.org/works").mock(
+            return_value=httpx.Response(200, json={"meta": {"count": 0, "next_cursor": "stale"}, "results": []})
+        )
+        router.get("https://api.crossref.org/works").mock(
+            return_value=httpx.Response(
+                200, json={"message": {"total-results": 0, "next-cursor": "stale", "items": []}}
+            )
+        )
+        router.get("https://api.semanticscholar.org/graph/v1/paper/search/bulk").mock(
+            return_value=httpx.Response(200, json={"total": 0, "token": "stale", "data": []})
+        )
+        router.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi").mock(
+            return_value=httpx.Response(200, json={"esearchresult": {"count": "0", "idlist": []}})
+        )
+        efetch_route = router.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi").mock(
+            return_value=httpx.Response(500)
+        )
+
+        async with ScholarlyHttpClient(settings=fast_settings) as http_client:
+            for adapter in (
+                ArxivAdapter(http_client),
+                OpenAlexAdapter(http_client),
+                CrossrefAdapter(http_client),
+                SemanticScholarAdapter(http_client),
+                PubMedAdapter(http_client),
+            ):
+                page = await adapter.search(sample_plan, limit=10)
+                assert page.items == []
+                assert page.next_cursor is None
+                assert page.total_estimated == 0
+
+        assert efetch_route.call_count == 0
+
+
+async def test_arxiv_keyword_builder_link_doi_and_error_handling(fast_settings: Settings) -> None:
+    """ArxivAdapter builds boolean keyword queries, extracts link[title=doi], and raises SourceError on bad feeds."""
+    from arxivlm.core.errors import SourceError
+    from arxivlm.core.schemas import KeywordsPlan
+    from arxivlm.sources.arxiv import ArxivAdapter
+
+    kw_plan = QueryPlan(
+        intent="boolean keyword test",
+        semantic_query="retrieval augmented generation",
+        keywords=KeywordsPlan(
+            must=["retrieval augmented", "LLM"],
+            should=["medical QA", "benchmark"],
+            exclude=["survey"],
+        ),
+        filters=QueryFilters(year_from=None, year_to=None),
+    )
+    atom_link_doi = (
+        b'<?xml version="1.0" encoding="UTF-8"?>'
+        b'<feed xmlns="http://www.w3.org/2005/Atom">'
+        b"<entry>"
+        b"<id>http://arxiv.org/abs/2402.00001v1</id>"
+        b"<published>2024-05</published>"
+        b"<title>Link DOI &amp; Partial Date Entry</title>"
+        b"<summary>   </summary>"
+        b'<link title="doi" href="https://doi.org/10.1000/LINK.DOI"/>'
+        b"</entry></feed>"
+    )
+    atom_api_error = (
+        b'<?xml version="1.0" encoding="UTF-8"?>'
+        b'<feed xmlns="http://www.w3.org/2005/Atom">'
+        b"<entry><id>http://arxiv.org/api/errors#incorrect_id_format</id>"
+        b"<summary>incorrect id format</summary></entry></feed>"
+    )
+
+    async with ScholarlyHttpClient(settings=fast_settings) as http_client:
+        adapter = ArxivAdapter(http_client)
+
+        with respx.mock(assert_all_called=True) as router:
+            route = router.get("https://export.arxiv.org/api/query").mock(
+                return_value=httpx.Response(200, content=atom_link_doi)
+            )
+            page = await adapter.search(kw_plan, limit=1)
+            q_sent = dict(route.calls[0].request.url.params)["search_query"]
+            assert 'all:"retrieval augmented"' in q_sent
+            assert "ANDNOT all:survey" in q_sent
+            assert "submittedDate:" not in q_sent
+
+            paper = adapter.to_paper(page.items[0])
+            assert paper.arxiv_id == "2402.00001"
+            assert paper.doi == "10.1000/link.doi"
+            assert paper.abstract is None
+            assert paper.first_published is None
+
+            # Malformed full-length ISO date also degrades cleanly to None
+            bad_date_paper = adapter.to_paper(
+                RawPaper(
+                    source="arxiv", external_id="2402.00002", payload={"title": "Bad Date", "published": "2024-99-99"}
+                )
+            )
+            assert bad_date_paper.first_published is None
+
+        # Explicit source_queries override + non-integer cursor error + malformed XML + API error entry
+        explicit_plan = QueryPlan(
+            intent="explicit",
+            semantic_query="rag",
+            source_queries={"arxiv": "cat:cs.CL AND ti:RAG"},
+        )
+        with pytest.raises(SourceError):
+            await adapter.search(explicit_plan, cursor="not-an-int")
+
+        with respx.mock(assert_all_called=True) as err_router:
+            err_router.get("https://export.arxiv.org/api/query").mock(
+                side_effect=[
+                    httpx.Response(200, content=b"<unclosed-xml"),
+                    httpx.Response(200, content=atom_api_error),
+                ]
+            )
+            with pytest.raises(SourceError):
+                await adapter.search(explicit_plan)
+            with pytest.raises(SourceError):
+                await adapter.search(explicit_plan)
+
+
+async def test_openalex_crossref_s2_and_pubmed_partial_dates_and_missing_fields(
+    fast_settings: Settings,
+    sample_plan: QueryPlan,
+) -> None:
+    """Adversarial missing abstracts, partial/malformed dates ('2024', '2024-05'), labels, and bad payloads."""
+    from arxivlm.core.errors import SourceError
+    from arxivlm.sources.crossref import CrossrefAdapter
+    from arxivlm.sources.openalex import OpenAlexAdapter
+    from arxivlm.sources.pubmed import PubMedAdapter
+    from arxivlm.sources.semantic_scholar import SemanticScholarAdapter
+
+    async with ScholarlyHttpClient(settings=fast_settings) as http_client:
+        oa = OpenAlexAdapter(http_client)
+        cr = CrossrefAdapter(http_client)
+        s2 = SemanticScholarAdapter(http_client)
+        pm = PubMedAdapter(http_client)
+
+        # OpenAlex: missing abstract_inverted_index, partial/malformed publication_date falling back to publication_year
+        oa_paper = oa.to_paper(
+            RawPaper(
+                source="openalex",
+                external_id="W555",
+                payload={
+                    "id": "",
+                    "display_name": "Fallback Display Title",
+                    "abstract_inverted_index": None,
+                    "publication_date": "2024-05",
+                    "publication_year": 2024,
+                    "primary_location": None,
+                    "cited_by_count": "not-an-int",
+                    "authorships": ["skip-str", {"author": {}, "raw_author_name": "  Raw Fallback Author  "}, {}],
+                },
+            )
+        )
+        assert oa_paper.title == "Fallback Display Title"
+        assert oa_paper.abstract is None
+        assert oa_paper.first_published == date(2024, 1, 1)
+        assert oa_paper.citation_count is None
+        assert len(oa_paper.authors) == 1 and oa_paper.authors[0].name == "Raw Fallback Author"
+
+        oa_bad_date = oa.to_paper(
+            RawPaper(
+                source="openalex",
+                external_id="W556",
+                payload={"title": "Bad OA Date", "publication_date": "2024-13-40", "publication_year": "bad"},
+            )
+        )
+        assert oa_bad_date.first_published is None
+
+        # Crossref: missing abstract, short-container-title fallback, partial year/year-month dates, org author + ORCID
+        cr_year_only = cr.to_paper(
+            RawPaper(
+                source="crossref",
+                external_id="10.1000/cr.2024",
+                payload={
+                    "DOI": "10.1000/cr.2024",
+                    "title": "String Title Directly",
+                    "container-title": [],
+                    "short-container-title": ["J. Short Venue"],
+                    "published-print": {"date-parts": [[2024]]},
+                    "published-online": {"date-parts": [[2024, 5]]},
+                    "issued": {"date-parts": [["bad"]]},
+                    "is-referenced-by-count": "bad",
+                    "author": [
+                        "invalid",
+                        {},
+                        {"name": "WHO Research Consortium", "ORCID": "https://orcid.org/0000-0002-1111-2222"},
+                    ],
+                },
+            )
+        )
+        assert cr_year_only.abstract is None
+        assert cr_year_only.venue == "J. Short Venue"
+        assert cr_year_only.first_published == date(2024, 1, 1)
+        assert cr_year_only.authors[0].name == "WHO Research Consortium"
+        assert cr_year_only.authors[0].orcid == "0000-0002-1111-2222"
+
+        cr_ym = cr.to_paper(
+            RawPaper(
+                source="crossref",
+                external_id="10.1000/cr.ym",
+                payload={"title": ["Year-Month Print"], "published-print": {"date-parts": [[2024, 5]]}},
+            )
+        )
+        assert cr_ym.first_published == date(2024, 5, 1)
+
+        # Semantic Scholar: journal.name fallback, partial date '2024-05' with year fallback, malformed date
+        s2_paper = s2.to_paper(
+            RawPaper(
+                source="semantic_scholar",
+                external_id="s2-partial",
+                payload={
+                    "title": "S2 Partial Date",
+                    "venue": "",
+                    "journal": {"name": "Journal Fallback Venue"},
+                    "publicationDate": "2024-05",
+                    "year": 2024,
+                    "citationCount": "invalid",
+                    "authors": ["bad", {"name": "Grace Hopper"}],
+                },
+            )
+        )
+        assert s2_paper.venue == "Journal Fallback Venue"
+        assert s2_paper.first_published == date(2024, 1, 1)
+        assert s2_paper.citation_count is None
+        assert len(s2_paper.authors) == 1
+
+        s2_bad_date = s2.to_paper(
+            RawPaper(
+                source="semantic_scholar",
+                external_id="s2-bad",
+                payload={"title": "S2 Invalid Date", "publicationDate": "2024-99-99", "year": "bad"},
+            )
+        )
+        assert s2_bad_date.first_published is None
+
+        # PubMed: multi-section AbstractText Label="BACKGROUND", MedlineDate "2024 May-Jun", ELocationID DOI
+        pubmed_edge_xml = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b"<PubmedArticleSet><PubmedArticle>"
+            b"<MedlineCitation>"
+            b"<PMID>99900001</PMID>"
+            b"<Article>"
+            b"<Journal><JournalIssue><PubDate>"
+            b"<MedlineDate>2024 May-Jun</MedlineDate>"
+            b"</PubDate></JournalIssue></Journal>"
+            b"<ArticleTitle>Structured Biomedical RAG Trial</ArticleTitle>"
+            b'<ELocationID EIdType="doi">10.1000/ELOC.2024</ELocationID>'
+            b"<Abstract>"
+            b'<AbstractText Label="BACKGROUND">Clinical context text.</AbstractText>'
+            b'<AbstractText Label="METHODS"></AbstractText>'
+            b'<AbstractText Label="RESULTS">Significant improvement observed.</AbstractText>'
+            b"</Abstract>"
+            b"<AuthorList>"
+            b"<Author><CollectiveName>Global RAG Trialists</CollectiveName>"
+            b'<Identifier Source="ORCID">https://orcid.org/0000-0003-9999-8888</Identifier></Author>'
+            b"<Author></Author>"
+            b"</AuthorList>"
+            b"</Article>"
+            b"<MedlineJournalInfo><MedlineTA>J Med Inform</MedlineTA></MedlineJournalInfo>"
+            b"</MedlineCitation>"
+            b"<PubmedData><History>"
+            b'<PubMedPubDate PubStatus="pubmed"><Year>2024</Year><Month>05</Month><Day>15</Day></PubMedPubDate>'
+            b"</History></PubmedData>"
+            b"</PubmedArticle></PubmedArticleSet>"
+        )
+
+        with respx.mock(assert_all_called=True) as router:
+            router.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi").mock(
+                return_value=httpx.Response(200, json={"esearchresult": {"count": "1", "idlist": ["99900001"]}})
+            )
+            router.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi").mock(
+                return_value=httpx.Response(200, content=pubmed_edge_xml)
+            )
+            pm_page = await pm.search(sample_plan, limit=5)
+            pm_paper = pm.to_paper(pm_page.items[0])
+
+        assert pm_paper.pmid == "99900001"
+        assert pm_paper.doi == "10.1000/eloc.2024"
+        assert pm_paper.venue == "J Med Inform"
+        assert pm_paper.first_published == date(2024, 5, 1)
+        assert pm_paper.abstract == "BACKGROUND: Clinical context text.\nRESULTS: Significant improvement observed."
+        assert pm_paper.authors[0].name == "Global RAG Trialists"
+        assert pm_paper.authors[0].orcid == "0000-0003-9999-8888"
+
+        # Invalid JSON / cursor / XML error paths raise SourceError cleanly
+        with pytest.raises(SourceError):
+            await pm.search(sample_plan, cursor="bad-cursor")
+
+        with respx.mock(assert_all_called=True) as bad_router:
+            bad_router.get("https://api.openalex.org/works").mock(
+                side_effect=[httpx.Response(200, content=b"not-json"), httpx.Response(200, json=["not-a-dict"])]
+            )
+            bad_router.get("https://api.crossref.org/works").mock(return_value=httpx.Response(200, content=b"not-json"))
+            bad_router.get("https://api.semanticscholar.org/graph/v1/paper/search/bulk").mock(
+                side_effect=[httpx.Response(200, content=b"not-json"), httpx.Response(200, json=["not-a-dict"])]
+            )
+            bad_router.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi").mock(
+                side_effect=[
+                    httpx.Response(200, content=b"not-json"),
+                    httpx.Response(200, json={"esearchresult": {"count": "1", "idlist": ["1"]}}),
+                ]
+            )
+            bad_router.get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi").mock(
+                return_value=httpx.Response(200, content=b"<broken-xml")
+            )
+
+            with pytest.raises(SourceError):
+                await oa.search(sample_plan)
+            with pytest.raises(SourceError):
+                await oa.search(sample_plan)
+            with pytest.raises(SourceError):
+                await cr.search(sample_plan)
+            with pytest.raises(SourceError):
+                await s2.search(sample_plan)
+            with pytest.raises(SourceError):
+                await s2.search(sample_plan)
+            with pytest.raises(SourceError):
+                await pm.search(sample_plan)
+            with pytest.raises(SourceError):
+                await pm.search(sample_plan)
