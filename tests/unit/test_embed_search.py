@@ -9,6 +9,8 @@ from uuid import uuid4
 
 import numpy as np
 import pytest
+
+from arxivlm.core.config import Settings
 from arxivlm.pipeline.embed import (
     DeterministicHashEmbedder,
     Embedder,
@@ -19,6 +21,7 @@ from arxivlm.search.rerank import (
     FastEmbedReranker,
     PassthroughReranker,
     Reranker,
+    build_reranker,
 )
 
 
@@ -197,3 +200,87 @@ def test_fastembed_reranker_lazy_loads_and_caps_top_n(monkeypatch: pytest.Monkey
     assert math.isclose(scores[items[0][0]], 0.25, rel_tol=1e-6)
     assert math.isclose(scores[items[1][0]], 0.50, rel_tol=1e-6)
     assert math.isclose(scores[items[2][0]], 0.75, rel_tol=1e-6)
+
+
+def test_format_paper_text_punctuation_truncation_and_unicode() -> None:
+    assert format_paper_text("What Is Attention?", "Self-attention mechanism.") == (
+        "What Is Attention? Self-attention mechanism."
+    )
+    assert format_paper_text(" Eureka! ", "Discovery.") == "Eureka! Discovery."
+    assert format_paper_text("Title", "1234567890abcdef", max_chars=10) == "Title. 1234567890"
+    vn_text = format_paper_text(
+        "Mô hình ngôn ngữ lớn tiếng Việt",
+        "Nghiên cứu truy xuất thông tin khoa học đa ngôn ngữ.",
+    )
+    assert vn_text == "Mô hình ngôn ngữ lớn tiếng Việt. Nghiên cứu truy xuất thông tin khoa học đa ngôn ngữ."
+
+
+def test_deterministic_hash_embedder_edge_inputs_and_invalid_dim() -> None:
+    with pytest.raises(ValueError, match="positive"):
+        DeterministicHashEmbedder(dim=0)
+    with pytest.raises(ValueError, match="positive"):
+        DeterministicHashEmbedder(dim=-8)
+
+    embedder = DeterministicHashEmbedder(dim=384)
+    edge_inputs = [
+        "",
+        "   ??? !!! ...   ",
+        "a in the of to",
+        "Mô hình ngôn ngữ lớn cho bài toán truy xuất văn bản khoa học tiếng Việt",
+    ]
+    vecs = embedder.embed_texts(edge_inputs)
+    assert len(vecs) == len(edge_inputs)
+    for vec in vecs:
+        assert len(vec) == 384
+        assert math.isclose(_l2_norm(vec), 1.0, rel_tol=1e-5, abs_tol=1e-5)
+
+
+def test_fast_embedder_dim_mismatch_and_zero_vector(monkeypatch: pytest.MonkeyPatch) -> None:
+    class BadDimTextEmbedding:
+        def __init__(self, model_name: str, **_: Any) -> None:
+            self.model_name = model_name
+
+        def embed(self, documents: Iterable[str], **_: Any) -> Iterable[np.ndarray]:
+            for _ in documents:
+                yield np.ones(128, dtype=np.float32)
+
+    monkeypatch.setattr("fastembed.TextEmbedding", BadDimTextEmbedding)
+    bad_embedder = FastEmbedder(dim=384)
+    with pytest.raises(ValueError, match="Expected embedding dim 384"):
+        bad_embedder.embed_texts(["test document"])
+
+    class ZeroVecTextEmbedding:
+        def __init__(self, model_name: str, **_: Any) -> None:
+            self.model_name = model_name
+
+        def embed(self, documents: Iterable[str], **_: Any) -> Iterable[np.ndarray]:
+            for _ in documents:
+                yield np.zeros(384, dtype=np.float32)
+
+    monkeypatch.setattr("fastembed.TextEmbedding", ZeroVecTextEmbedding)
+    zero_embedder = FastEmbedder(dim=384)
+    zero_vecs = zero_embedder.embed_texts(["zero vec doc"])
+    assert len(zero_vecs) == 1
+    assert len(zero_vecs[0]) == 384
+    assert all(v == 0.0 for v in zero_vecs[0])
+
+
+def test_build_reranker_and_non_positive_top_n(monkeypatch: pytest.MonkeyPatch) -> None:
+    init_calls: list[str] = []
+
+    class FakeTextCrossEncoder:
+        def __init__(self, model_name: str, **_: Any) -> None:
+            init_calls.append(model_name)
+
+    monkeypatch.setattr("fastembed.rerank.cross_encoder.TextCrossEncoder", FakeTextCrossEncoder)
+
+    disabled_reranker = build_reranker(Settings(reranker_enabled=False))
+    assert isinstance(disabled_reranker, PassthroughReranker)
+
+    enabled_reranker = build_reranker(Settings(reranker_enabled=True))
+    assert isinstance(enabled_reranker, FastEmbedReranker)
+    # Still lazy: not loaded until non-empty rerank with top_n > 0
+    assert init_calls == []
+    assert enabled_reranker.rerank("query", [(uuid4(), "doc")], top_n=0) == {}
+    assert enabled_reranker.rerank("query", [(uuid4(), "doc")], top_n=-5) == {}
+    assert init_calls == []

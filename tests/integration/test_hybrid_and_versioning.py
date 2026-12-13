@@ -8,26 +8,29 @@ from datetime import date
 from uuid import UUID, uuid4
 
 import pytest
-from arxivlm.export.versioning import create_dataset_snapshot, get_version_papers
-from arxivlm.pipeline.embed import DeterministicHashEmbedder
-from arxivlm.pipeline.index import upsert_papers
-from arxivlm.pipeline.watch import create_or_update_watch, list_watches, record_watch_delta
-from arxivlm.search.hybrid import discover_local_candidates, rank_query_dataset
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from arxivlm.core.errors import NotFoundError
 from arxivlm.core.schemas import AuthorIn, KeywordsPlan, PaperIn, QueryFilters, QueryPlan
 from arxivlm.db.models import (
+    Author,
     Base,
     DatasetVersion,
     DatasetVersionItem,
     Paper,
+    PaperAuthor,
     Query,
     QueryResult,
     QueryWatch,
     WatchRun,
 )
 from arxivlm.db.session import create_engine
+from arxivlm.export.versioning import create_dataset_snapshot, get_version_papers
+from arxivlm.pipeline.embed import DeterministicHashEmbedder
+from arxivlm.pipeline.index import upsert_papers
+from arxivlm.pipeline.watch import create_or_update_watch, list_watches, record_watch_delta
+from arxivlm.search.hybrid import discover_local_candidates, rank_query_dataset
 
 pytestmark = pytest.mark.integration
 
@@ -459,3 +462,207 @@ async def test_s2_dataset_versioning_immutability_and_watch_delta(
     assert watches[0].interval_hours == 48
     assert watches[0].enabled is True
     assert watches[0].latest_new_papers_count == 2
+
+
+async def test_edge_cases_empty_batches_author_enrichment_and_unicode(
+    db_session: AsyncSession,
+) -> None:
+    spy = SpyEmbedder(dim=384)
+    # Empty batch in upsert_papers returns [] and never invokes embedder
+    assert await upsert_papers(db_session, [], spy) == []
+    assert spy.call_count == 0
+
+    # list_watches on empty DB returns []
+    assert await list_watches(db_session) == []
+
+    # Matching existing DB row by stripped arXiv ID, missing abstract/DOI, citation_count max,
+    # ORCID enrichment, more-complete author list replacement, and Vietnamese/Unicode titles
+    p_v1 = PaperIn(
+        title="Mô Hình Ngôn Ngữ Lớn Cho Truy Xuất Khoa Học",
+        abstract=None,
+        first_published=date(2024, 3, 10),
+        date_source="semantic_scholar",
+        arxiv_id="2403.54321v1",
+        authors=[AuthorIn(name="Tran, Linh", orcid=None), AuthorIn(name="   ")],
+        venue="arXiv preprint",
+        citation_count=5,
+        source="semantic_scholar",
+    )
+    ids_1 = await upsert_papers(db_session, [p_v1], spy)
+    await db_session.commit()
+    assert len(ids_1) == 1
+    assert spy.call_count == 1
+
+    # Second upsert matches by version-stripped arxiv_id, enriches DOI/PMID/venue/citations/authors+ORCID
+    spy.reset()
+    p_v2 = PaperIn(
+        title="Mô Hình Ngôn Ngữ Lớn Cho Truy Xuất Khoa Học",
+        abstract="Nghiên cứu hệ thống truy xuất lai kết hợp từ khóa và ngữ nghĩa cho văn bản khoa học.",
+        first_published=date(2024, 3, 10),
+        date_source="arxiv",
+        doi="https://doi.org/10.5555/VN-LLM.2024",
+        arxiv_id="2403.54321v3",
+        pmid="99887766",
+        authors=[
+            AuthorIn(name="Linh Tran", orcid="0000-0002-1825-0097"),
+            AuthorIn(name="An Nguyen", orcid="0000-0001-9999-8888"),
+        ],
+        venue="ACL 2024",
+        citation_count=19,
+        source="crossref",
+    )
+    ids_2 = await upsert_papers(db_session, [p_v2], spy)
+    await db_session.commit()
+    assert ids_2 == ids_1
+    assert spy.call_count == 1  # abstract changed from None -> non-empty
+
+    paper_row = await db_session.get(Paper, ids_1[0])
+    assert paper_row is not None
+    assert paper_row.arxiv_id == "2403.54321"
+    assert paper_row.doi == "10.5555/vn-llm.2024"
+    assert paper_row.pmid == "99887766"
+    assert paper_row.date_source == "arxiv"  # tie-broken in favor of arxiv on equal date
+    assert paper_row.venue == "ACL 2024"  # higher venue authority (crossref > semantic_scholar)
+    assert paper_row.citation_count == 19
+
+    pa_rows = (
+        await db_session.execute(
+            select(Author.display_name, Author.orcid, PaperAuthor.position)
+            .join(PaperAuthor, PaperAuthor.author_id == Author.id)
+            .where(PaperAuthor.paper_id == paper_row.id)
+            .order_by(PaperAuthor.position.asc())
+        )
+    ).all()
+    assert len(pa_rows) == 2
+    assert pa_rows[0][1] == "0000-0002-1825-0097"
+    assert pa_rows[1][1] == "0000-0001-9999-8888"
+
+
+async def test_edge_cases_empty_candidates_tsquery_variants_and_not_found_errors(
+    db_session: AsyncSession,
+) -> None:
+    embedder = DeterministicHashEmbedder(dim=384)
+    empty_plan = QueryPlan(
+        intent="a in the of",
+        semantic_query="",
+        keywords=KeywordsPlan(),
+        max_papers=50,
+    )
+    empty_query = await _make_query(db_session, "empty candidate query", empty_plan)
+    q_vec = embedder.embed_query("quantum")
+
+    # limit <= 0 returns 0 immediately
+    assert await discover_local_candidates(db_session, empty_query.id, empty_plan, q_vec, limit=0) == 0
+
+    # rank_query_dataset on empty candidate set returns 0 cleanly
+    assert await rank_query_dataset(db_session, empty_query.id, empty_plan, q_vec) == 0
+
+    # get_version_papers before any snapshot exists raises NotFoundError
+    with pytest.raises(NotFoundError):
+        await get_version_papers(db_session, empty_query.id, version_num=None)
+
+    # Empty dataset snapshot freezes 0 items with deterministic empty sha256 and returns []
+    empty_snap = await create_dataset_snapshot(db_session, empty_query.id)
+    await db_session.commit()
+    assert empty_snap.version_num == 1
+    assert empty_snap.paper_count == 0
+    assert empty_snap.sha256_manifest == hashlib.sha256(b"").hexdigest()
+    assert await get_version_papers(db_session, empty_query.id, version_num=1) == []
+
+    # Unknown version_num or unknown query_id raises NotFoundError
+    with pytest.raises(NotFoundError):
+        await get_version_papers(db_session, empty_query.id, version_num=999)
+    with pytest.raises(NotFoundError):
+        await create_dataset_snapshot(db_session, uuid4())
+
+    # Test should-only + exclude keywords & semantic fallback discovery + manifest formula
+    await upsert_papers(
+        db_session,
+        [
+            PaperIn(
+                title="Quantum Error Correction with Surface Codes",
+                abstract="Fault-tolerant quantum computing using topological surface codes.",
+                first_published=date(2023, 5, 1),
+                doi="10.1000/qec-surface",
+                source="arxiv",
+            ),
+            PaperIn(
+                title="Quantum Annealing for Portfolio Optimization",
+                abstract="Adiabatic quantum annealing in finance.",
+                first_published=date(2023, 6, 1),
+                doi="10.1000/q-anneal",
+                source="arxiv",
+            ),
+        ],
+        embedder,
+    )
+    should_excl_plan = QueryPlan(
+        intent="quantum surface codes without annealing",
+        semantic_query="quantum error correction surface codes",
+        keywords=KeywordsPlan(should=["quantum", "surface"], exclude=["annealing"]),
+        max_papers=10,
+    )
+    q_should = await _make_query(db_session, "quantum surface -annealing", should_excl_plan)
+    qv_should = embedder.embed_query(should_excl_plan.semantic_query)
+    found = await discover_local_candidates(db_session, q_should.id, should_excl_plan, qv_should, limit=1)
+    assert found == 1
+    ranked = await rank_query_dataset(db_session, q_should.id, should_excl_plan, qv_should, tau=0.1)
+    assert ranked == 1
+
+    snap = await create_dataset_snapshot(db_session, q_should.id)
+    papers_out = await get_version_papers(db_session, q_should.id, version_num=snap.version_num)
+    assert len(papers_out) == 1
+    db_p = await db_session.get(Paper, papers_out[0].id)
+    assert db_p is not None
+    expected_manifest = hashlib.sha256(f"{db_p.id}:{bytes(db_p.content_hash).hex()}:1".encode()).hexdigest()
+    assert snap.sha256_manifest == expected_manifest
+
+
+async def test_watch_idempotency_filtering_and_error_guards(
+    db_session: AsyncSession,
+) -> None:
+    plan = QueryPlan(intent="watch test", semantic_query="diffusion models")
+    q1 = await _make_query(db_session, "diffusion models", plan)
+    q2 = await _make_query(db_session, "flow matching", plan)
+
+    # Validation & NotFoundError guards
+    with pytest.raises(ValueError, match="interval_hours"):
+        await create_or_update_watch(db_session, q1.id, interval_hours=0)
+    with pytest.raises(NotFoundError):
+        await create_or_update_watch(db_session, uuid4(), interval_hours=24)
+
+    # Idempotent updates on q1 must never create duplicate QueryWatch rows
+    w_created = await create_or_update_watch(db_session, q1.id, interval_hours=72, enabled=True)
+    assert w_created.next_run_at is not None
+    w_disabled = await create_or_update_watch(db_session, q1.id, interval_hours=12, enabled=False)
+    assert w_disabled.id == w_created.id
+    assert w_disabled.interval_hours == 12
+    assert w_disabled.enabled is False
+    assert w_disabled.next_run_at is None
+    w_reenabled = await create_or_update_watch(db_session, q1.id, interval_hours=36, enabled=True)
+    assert w_reenabled.id == w_created.id
+    assert w_reenabled.interval_hours == 36
+    assert w_reenabled.enabled is True
+    assert w_reenabled.next_run_at is not None
+
+    # Create a second disabled watch on q2 to verify enabled_only filtering
+    w2_disabled = await create_or_update_watch(db_session, q2.id, interval_hours=24, enabled=False)
+    await db_session.commit()
+
+    all_rows = (await db_session.execute(select(QueryWatch))).scalars().all()
+    assert len(all_rows) == 2
+
+    all_watches = await list_watches(db_session, enabled_only=False)
+    assert [w.id for w in all_watches] == [w_created.id, w2_disabled.id]
+
+    enabled_watches = await list_watches(db_session, enabled_only=True)
+    assert [w.id for w in enabled_watches] == [w_created.id]
+
+    # record_watch_delta NotFoundError guards
+    v1 = await create_dataset_snapshot(db_session, q1.id)
+    with pytest.raises(NotFoundError):
+        await record_watch_delta(db_session, 999999, prev_version_id=None, new_version_id=v1.id)
+    with pytest.raises(NotFoundError):
+        await record_watch_delta(db_session, w_created.id, prev_version_id=None, new_version_id=999999)
+    with pytest.raises(NotFoundError):
+        await record_watch_delta(db_session, w_created.id, prev_version_id=999999, new_version_id=v1.id)
