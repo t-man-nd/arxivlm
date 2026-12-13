@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
-from pathlib import Path
 import re
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
+from pathlib import Path
 
 import httpx
 import pytest
 import respx
+from aiolimiter import AsyncLimiter
 
 from arxivlm.core.config import Settings
 from arxivlm.core.errors import RateLimitError, SourceError
-from arxivlm.sources.http import ScholarlyHttpClient
+from arxivlm.sources.http import ScholarlyHttpClient, parse_retry_after
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MAX_FIXTURE_BYTES = 20 * 1024
@@ -73,9 +77,7 @@ def test_dockerfile_contract() -> None:
     user_matches = re.findall(r"^\s*USER\s+([^\s#]+)", content, flags=re.MULTILINE | re.IGNORECASE)
     assert user_matches, "Dockerfile must specify a non-root USER"
     final_user = user_matches[-1]
-    assert final_user.lower() not in {"root", "0", "0:0"}, (
-        f"Dockerfile final USER must be non-root, got {final_user!r}"
-    )
+    assert final_user.lower() not in {"root", "0", "0:0"}, f"Dockerfile final USER must be non-root, got {final_user!r}"
 
 
 def test_env_example_contract() -> None:
@@ -95,9 +97,7 @@ def test_env_example_contract() -> None:
         "ARXIVLM_LLM_DAILY_BUDGET_USD",
     )
     defined_keys = {
-        m.group(1)
-        for line in content.splitlines()
-        if (m := re.match(r"^\s*(?:#\s*)?([A-Z0-9_]+)\s*=", line))
+        m.group(1) for line in content.splitlines() if (m := re.match(r"^\s*(?:#\s*)?([A-Z0-9_]+)\s*=", line))
     }
     missing = set(required_vars) - defined_keys
     assert not missing, f"Missing documented env vars in .env.example: {sorted(missing)}"
@@ -108,9 +108,7 @@ async def test_http_client_get_and_user_agent(test_settings: Settings) -> None:
     """ScholarlyHttpClient.get returns httpx.Response and sends arxivLM + mailto User-Agent."""
     url = "https://api.openalex.org/works"
     with respx.mock(assert_all_called=True) as mock_router:
-        route = mock_router.get(url).mock(
-            return_value=httpx.Response(200, json={"results": [{"id": "W1"}]})
-        )
+        route = mock_router.get(url).mock(return_value=httpx.Response(200, json={"results": [{"id": "W1"}]}))
         async with ScholarlyHttpClient(test_settings) as client:
             response = await client.get(
                 source="openalex",
@@ -143,9 +141,7 @@ async def test_http_client_retries_on_429_with_retry_after(test_settings: Settin
                 httpx.Response(200, json={"ok": True}),
             ]
         )
-        async with ScholarlyHttpClient(
-            test_settings, max_retries=2, base_backoff=0.01
-        ) as client:
+        async with ScholarlyHttpClient(test_settings, max_retries=2, base_backoff=0.01) as client:
             response = await client.get(source="openalex", url=url)
 
     assert response.status_code == 200
@@ -164,9 +160,7 @@ async def test_http_client_retries_on_503_then_succeeds(test_settings: Settings)
                 httpx.Response(200, json={"status": "ok"}),
             ]
         )
-        async with ScholarlyHttpClient(
-            test_settings, max_retries=2, base_backoff=0.01
-        ) as client:
+        async with ScholarlyHttpClient(test_settings, max_retries=2, base_backoff=0.01) as client:
             response = await client.get(source="crossref", url=url)
 
     assert response.status_code == 200
@@ -185,9 +179,7 @@ async def test_http_client_retries_on_timeout_then_succeeds(test_settings: Setti
                 httpx.Response(200, json={"status": "recovered"}),
             ]
         )
-        async with ScholarlyHttpClient(
-            test_settings, max_retries=2, base_backoff=0.01
-        ) as client:
+        async with ScholarlyHttpClient(test_settings, max_retries=2, base_backoff=0.01) as client:
             response = await client.get(source="crossref", url=url)
 
     assert response.status_code == 200
@@ -199,12 +191,8 @@ async def test_http_client_raises_on_persistent_429(test_settings: Settings) -> 
     """Persistent HTTP 429 raises RateLimitError or SourceError after exhausting retries."""
     url = "https://api.openalex.org/works"
     with respx.mock(assert_all_called=True) as mock_router:
-        route = mock_router.get(url).mock(
-            return_value=httpx.Response(429, headers={"Retry-After": "0"})
-        )
-        async with ScholarlyHttpClient(
-            test_settings, max_retries=1, circuit_threshold=5, base_backoff=0.01
-        ) as client:
+        route = mock_router.get(url).mock(return_value=httpx.Response(429, headers={"Retry-After": "0"}))
+        async with ScholarlyHttpClient(test_settings, max_retries=1, circuit_threshold=5, base_backoff=0.01) as client:
             with pytest.raises((RateLimitError, SourceError)):
                 await client.get(source="openalex", url=url)
 
@@ -218,16 +206,10 @@ async def test_http_client_per_source_circuit_breaker(test_settings: Settings) -
     oa_url = "https://api.openalex.org/works"
 
     with respx.mock(assert_all_called=True) as mock_router:
-        s2_route = mock_router.get(s2_url).mock(
-            return_value=httpx.Response(503, text="Backend unhealthy")
-        )
-        oa_route = mock_router.get(oa_url).mock(
-            return_value=httpx.Response(200, json={"healthy": True})
-        )
+        s2_route = mock_router.get(s2_url).mock(return_value=httpx.Response(503, text="Backend unhealthy"))
+        oa_route = mock_router.get(oa_url).mock(return_value=httpx.Response(200, json={"healthy": True}))
 
-        async with ScholarlyHttpClient(
-            test_settings, max_retries=0, circuit_threshold=2, base_backoff=0.01
-        ) as client:
+        async with ScholarlyHttpClient(test_settings, max_retries=0, circuit_threshold=2, base_backoff=0.01) as client:
             with pytest.raises(SourceError):
                 await client.get(source="semantic_scholar", url=s2_url)
             with pytest.raises(SourceError):
@@ -266,9 +248,7 @@ def test_a4_fixtures_manifest_and_file_sizes() -> None:
     )
 
     for source in EXPECTED_SOURCES:
-        has_source_file = any(
-            source in p.relative_to(fixtures_dir).as_posix().lower() for p in fixture_payloads
-        )
+        has_source_file = any(source in p.relative_to(fixtures_dir).as_posix().lower() for p in fixture_payloads)
         assert has_source_file, f"No recorded fixture file found under tests/fixtures/ for {source}"
 
     for file_path in all_files:
@@ -276,3 +256,107 @@ def test_a4_fixtures_manifest_and_file_sizes() -> None:
         assert 0 < size <= MAX_FIXTURE_BYTES, (
             f"Fixture {file_path.relative_to(REPO_ROOT)} size {size}B exceeds {MAX_FIXTURE_BYTES}B"
         )
+
+
+def test_parse_retry_after_formats() -> None:
+    """Verify parse_retry_after handles None, blank, delta-seconds, HTTP-dates, and garbage."""
+    assert parse_retry_after(None) is None
+    assert parse_retry_after("   ") is None
+    assert parse_retry_after("invalid-header") is None
+    assert parse_retry_after("2.5") == pytest.approx(2.5)
+    assert parse_retry_after("-10") == 0.0
+
+    future_dt = datetime.now(tz=UTC) + timedelta(seconds=10)
+    future_val = parse_retry_after(format_datetime(future_dt, usegmt=True))
+    assert future_val is not None and 0.0 < future_val <= 11.0
+
+    past_dt = datetime.now(tz=UTC) - timedelta(seconds=30)
+    assert parse_retry_after(format_datetime(past_dt, usegmt=True)) == 0.0
+
+    # Naive RFC-2822 timestamp without timezone offset
+    assert parse_retry_after("Sun, 06 Nov 1994 08:49:37") == 0.0
+
+
+@pytest.mark.asyncio
+async def test_http_client_non_retryable_4xx_fails_immediately(test_settings: Settings) -> None:
+    """HTTP 400/404 errors must raise SourceError immediately without retrying."""
+    url = "https://api.openalex.org/works/W-missing"
+    with respx.mock(assert_all_called=True) as mock_router:
+        route = mock_router.get(url).mock(return_value=httpx.Response(404, text="Not Found"))
+        async with ScholarlyHttpClient(test_settings, max_retries=3, base_backoff=0.0) as client:
+            assert "arxivLM" in client.user_agent
+            with pytest.raises(SourceError, match="HTTP 404"):
+                await client.get(source="openalex", url=url)
+
+    assert route.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_http_client_persistent_timeout_raises_source_error(
+    test_settings: Settings,
+) -> None:
+    """Exhausting retries on network transport/timeout raises SourceError with chained cause."""
+    url = "https://api.crossref.org/works"
+    with respx.mock(assert_all_called=True) as mock_router:
+        route = mock_router.get(url).mock(side_effect=httpx.ConnectTimeout("connect timed out"))
+        async with ScholarlyHttpClient(test_settings, max_retries=1, base_backoff=0.0, timeout=5.0) as client:
+            with pytest.raises(SourceError) as exc_info:
+                await client.get(source="crossref", url=url, request_timeout=2.0)
+
+    assert route.call_count == 2
+    assert isinstance(exc_info.value.__cause__, httpx.ConnectTimeout)
+
+
+@pytest.mark.asyncio
+async def test_http_client_circuit_breaker_half_open_recovery(test_settings: Settings) -> None:
+    """After recovery_timeout elapses, circuit transitions to half-open and closes on success."""
+    url = "https://api.semanticscholar.org/graph/v1/paper/search/bulk"
+    with respx.mock(assert_all_called=True) as mock_router:
+        route = mock_router.get(url).mock(
+            side_effect=[
+                httpx.Response(503, text="down"),
+                httpx.Response(200, json={"recovered": True}),
+            ]
+        )
+        async with ScholarlyHttpClient(
+            test_settings,
+            max_retries=0,
+            circuit_threshold=1,
+            recovery_timeout=0.03,
+            base_backoff=0.0,
+            timeout=httpx.Timeout(5.0),
+            limiters={"semantic_scholar": AsyncLimiter(100, 1.0)},
+            semaphores={"semantic_scholar": asyncio.Semaphore(2)},
+        ) as client:
+            with pytest.raises(SourceError):
+                await client.get(source="semantic_scholar", url=url)
+
+            # Still within recovery window -> blocked without hitting network
+            with pytest.raises(SourceError, match="Circuit breaker open"):
+                await client.get(source="semantic_scholar", url=url)
+            assert route.call_count == 1
+
+            await asyncio.sleep(0.04)
+
+            # Half-open probe succeeds and closes circuit
+            resp = await client.get(source="semantic_scholar", url=url)
+            assert resp.status_code == 200
+            assert route.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_http_client_post_and_custom_source_fallback(test_settings: Settings) -> None:
+    """ScholarlyHttpClient.post supports payloads and dynamic fallback limiter for new sources."""
+    url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
+    with respx.mock(assert_all_called=True) as mock_router:
+        route = mock_router.post(url).mock(return_value=httpx.Response(200, text="<xml/>"))
+        async with ScholarlyHttpClient(test_settings, base_backoff=0.0) as client:
+            resp = await client.post(
+                source="custom_ncbi",
+                url=url,
+                data={"id": "12345"},
+                json=None,
+            )
+
+    assert resp.status_code == 200
+    assert route.call_count == 1

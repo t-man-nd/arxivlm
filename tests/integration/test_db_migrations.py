@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from arxivlm.core.config import Settings
 import arxivlm.db.session as db_session
+from arxivlm.core.config import Settings
 
 EXPECTED_TABLES = {
     "papers",
@@ -35,18 +35,11 @@ async def test_pgvector_extension_and_migrated_tables() -> None:
     engine = create_async_engine(settings.database_url)
     try:
         async with engine.connect() as conn:
-            ext_row = await conn.execute(
-                text("SELECT extname FROM pg_extension WHERE extname = 'vector'")
-            )
-            assert ext_row.scalar_one_or_none() == "vector", (
-                "pgvector extension 'vector' is not installed in database"
-            )
+            ext_row = await conn.execute(text("SELECT extname FROM pg_extension WHERE extname = 'vector'"))
+            assert ext_row.scalar_one_or_none() == "vector", "pgvector extension 'vector' is not installed in database"
 
             tables_result = await conn.execute(
-                text(
-                    "SELECT table_name FROM information_schema.tables "
-                    "WHERE table_schema = 'public'"
-                )
+                text("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
             )
             existing_tables = {row[0] for row in tables_result.fetchall()}
     finally:
