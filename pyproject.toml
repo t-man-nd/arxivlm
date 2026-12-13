@@ -49,6 +49,7 @@ packages = ["src/arxivlm"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["src"]
 testpaths = ["tests"]
 markers = [
     "integration: tests requiring PostgreSQL + pgvector container",
@@ -62,6 +63,9 @@ src = ["src", "tests", "scripts", "migrations"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["arxivlm"]
 
 [tool.mypy]
 python_version = "3.12"

@@ -28,11 +28,9 @@ def create_wt(branch: str, base: str = "HEAD") -> int:
         run(["git", "worktree", "add", str(target), branch])
     else:
         run(["git", "worktree", "add", "-b", branch, str(target), base])
-    # Share root .venv via symlink if present so uv runs instantly without duplicating space
-    root_venv = ROOT / ".venv"
-    wt_venv = target / ".venv"
-    if root_venv.exists() and not wt_venv.exists():
-        wt_venv.symlink_to(root_venv)
+    # Sync isolated hardlinked venv via uv cache (~65ms, zero cross-worktree editable collisions)
+    if (target / "pyproject.toml").exists():
+        subprocess.run(["uv", "sync", "--python", "3.12", "--quiet"], cwd=target, check=False)
     print(str(target))
     return 0
 
