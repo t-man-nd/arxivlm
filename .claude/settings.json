@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run:*)", "Bash(uv sync:*)", "Bash(uv add:*)",
+      "Bash(docker compose:*)", "Bash(docker ps:*)", "Bash(docker logs:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git add:*)",
+      "Bash(git commit:*)", "Bash(git checkout:*)", "Bash(git switch:*)", "Bash(git worktree:*)",
+      "Bash(rg:*)", "Bash(ls:*)", "Bash(curl -sI:*)",
+      "Edit(src/**)", "Edit(tests/**)", "Edit(docs/**)", "Edit(infra/**)", "Edit(migrations/**)"
+    ],
+    "deny": [
+      "Read(.env)", "Read(.env.*)", "Read(data/**)", "Read(uv.lock)", "Read(.venv/**)",
+      "Bash(git push:*)", "Bash(rm -rf:*)", "Bash(docker system prune:*)", "Bash(docker volume rm:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "uv run ruff format --quiet src tests 2>/dev/null || true" }]
+      }
+    ]
+  }
+}
