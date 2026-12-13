@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,6 +12,11 @@ from uuid import UUID, uuid4
 
 import litellm
 import pytest
+
+from arxivlm.core.config import Settings
+from arxivlm.core.errors import BudgetExceededError, SourceError
+from arxivlm.core.schemas import CostSummary, QueryFilters, QueryPlan
+from arxivlm.db.models import LLMUsage, Query
 from arxivlm.llm.budget import (
     check_budget,
     estimate_cost_usd,
@@ -23,12 +29,9 @@ from arxivlm.pipeline.planner import (
     build_fallback_plan,
     build_query_plan,
     compute_query_fingerprint,
+    get_or_create_planned_query,
+    plan_query,
 )
-
-from arxivlm.core.config import Settings
-from arxivlm.core.errors import BudgetExceededError, SourceError
-from arxivlm.core.schemas import CostSummary, QueryFilters, QueryPlan
-from arxivlm.db.models import LLMUsage
 
 
 class _FakeRow:
@@ -638,3 +641,272 @@ async def test_build_query_plan_fallbacks_missing_key_invalid_json_error_and_bud
             llm_client=client_budget,
             settings=strict_budget_settings,
         )
+
+
+# ---------------------------------------------------------------------------
+# VERIFY edge-case tests (multilingual typo expansion, client retries, plan_query)
+# ---------------------------------------------------------------------------
+
+_VI_CHAR_RE = re.compile(
+    r"[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]",
+    flags=re.IGNORECASE,
+)
+
+
+def test_build_fallback_plan_exact_vietnamese_typo_query_across_all_5_sources() -> None:
+    """Prove 'Xu hướng nghỉên cứu cho học máy hiện nay là gì?' expands cleanly across all 5 sources."""
+    plan = build_fallback_plan("Xu hướng nghỉên cứu cho học máy hiện nay là gì?")
+
+    assert plan.language == "vi"
+    assert plan.intent == "survey"
+    sem = plan.semantic_query.lower()
+    assert "machine learning" in sem
+    assert "research" in sem
+    assert "trends" in sem
+    assert "nghỉên" not in sem
+    assert not _VI_CHAR_RE.search(plan.semantic_query)
+
+    assert "machine learning" in plan.keywords.must
+    assert {"research", "trends"}.issubset(set(plan.keywords.should))
+
+    expected_sources = ("arxiv", "openalex", "crossref", "semantic_scholar", "pubmed")
+    assert set(plan.source_queries.keys()) == set(expected_sources)
+    for src in expected_sources:
+        sq = plan.source_queries[src]
+        sq_lower = sq.lower()
+        assert "machine learning" in sq_lower, f"{src} missing 'machine learning': {sq}"
+        assert "nghỉên" not in sq_lower, f"{src} leaked typo 'nghỉên': {sq}"
+        assert not _VI_CHAR_RE.search(sq), f"{src} leaked Vietnamese diacritics: {sq}"
+        assert any(tok in sq_lower for tok in ("trends", "survey", "review", "research")), (
+            f"{src} missing survey/trends/research expansion: {sq}"
+        )
+
+    assert "research" in plan.source_queries["openalex"].lower()
+    assert "trends" in plan.source_queries["openalex"].lower()
+    assert "research" in plan.source_queries["crossref"].lower()
+    assert "trends" in plan.source_queries["crossref"].lower()
+    assert "trends" in plan.source_queries["arxiv"].lower()
+
+
+def test_build_fallback_plan_unaccented_vi_english_and_empty_queries() -> None:
+    # Unaccented Vietnamese detected via typo table
+    unaccented = build_fallback_plan("xu huong hoc may")
+    assert unaccented.language == "vi"
+    assert unaccented.intent == "survey"
+    assert "machine learning" in unaccented.semantic_query.lower()
+
+    # Vietnamese + domain residual identifier (e.g. model/dataset acronym)
+    mixed = build_fallback_plan("học máy với LoRA2026")
+    assert mixed.language == "vi"
+    assert "machine learning" in mixed.semantic_query.lower()
+    assert "lora2026" in mixed.semantic_query.lower()
+
+    # English multi-word survey query (>3 residual tokens) and short query (<=3 residual tokens)
+    en_long = build_fallback_plan("Survey of graph neural networks for molecular property prediction")
+    assert en_long.language == "en"
+    assert en_long.intent == "survey"
+    assert len(en_long.keywords.must) >= 1
+
+    en_short = build_fallback_plan("quantum error correction")
+    assert en_short.language == "en"
+    assert en_short.keywords.must == ["quantum error correction"]
+
+    # Empty / punctuation-only query degrades gracefully to "scientific research"
+    empty_plan = build_fallback_plan("   ???   ")
+    assert empty_plan.semantic_query == "scientific research"
+    assert all(q.strip() != "" for q in empty_plan.source_queries.values())
+
+
+async def test_build_query_plan_code_fences_backfills_missing_fields_and_empty_choices() -> None:
+    settings = Settings(gemini_api_key="test-key")
+
+    # 1. Markdown ```json fenced response with blank semantic_query and partial source_queries
+    partial_json = (
+        "```json\n"
+        '{"intent":"comparison","language":"vi","semantic_query":"   ",'
+        '"source_queries":{"arxiv":"all:\\"deep learning\\""},'
+        '"filters":{"year_from":2018,"year_to":2020,"types":["article"]},'
+        '"max_papers":99999}\n'
+        "```"
+    )
+    fenced_client = AsyncMock(spec=LLMClient)
+    fenced_client.complete.return_value = {"choices": [{"message": {"content": partial_json}}]}
+
+    user_filters = QueryFilters(year_from=2022, year_to=2025, types=["preprint"])
+    plan = await build_query_plan(
+        "so sánh học sâu",
+        filters=user_filters,
+        max_papers=5_000,
+        llm_client=fenced_client,
+        settings=settings,
+    )
+    assert plan.max_papers == 5_000
+    assert plan.filters.year_from == 2022
+    assert plan.filters.year_to == 2025
+    assert plan.filters.types == ["preprint"]
+    assert "deep learning" in plan.semantic_query.lower()
+    for src in ("arxiv", "openalex", "crossref", "semantic_scholar", "pubmed"):
+        assert plan.source_queries[src].strip() != ""
+
+    # 2. Empty choices / missing message / non-string content -> fallback
+    for empty_payload in (
+        {"choices": []},
+        {"choices": [{"message": None}]},
+        {"choices": [{"message": {"content": None}}]},
+    ):
+        empty_client = AsyncMock(spec=LLMClient)
+        empty_client.complete.return_value = empty_payload
+        fb = await build_query_plan("học tăng cường", llm_client=empty_client, settings=settings)
+        assert "reinforcement learning" in fb.semantic_query.lower()
+
+
+async def test_llm_client_dict_usage_status_code_retry_exhaustion_and_non_transient_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = FakeLLMUsageSession()
+    settings = Settings(gemini_api_key="test-key")
+    client = LLMClient(settings=settings, max_retries=2, base_backoff_seconds=0.0, max_backoff_seconds=0.0)
+    assert client.settings is settings
+
+    # 1. Dict response with cache_read_input_tokens and valid litellm.completion_cost
+    dict_resp = {
+        "choices": [{"message": {"content": "ok"}}],
+        "usage": {
+            "prompt_tokens": 200,
+            "completion_tokens": 50,
+            "cache_read_input_tokens": 120,
+        },
+    }
+    captured_kwargs: dict[str, Any] = {}
+
+    async def ok_acompletion(**kwargs: Any) -> Any:
+        captured_kwargs.update(kwargs)
+        return dict_resp
+
+    monkeypatch.setattr(litellm, "acompletion", ok_acompletion)
+    monkeypatch.setattr(litellm, "completion_cost", lambda **kwargs: 0.0042)
+
+    out = await client.complete(
+        session,  # type: ignore[arg-type]
+        operation="answer",
+        messages=[{"role": "user", "content": "hi"}],
+        response_format={"type": "json_object"},
+        temperature=0.2,
+        max_tokens=512,
+    )
+    assert out == dict_resp
+    assert captured_kwargs["response_format"] == {"type": "json_object"}
+    assert captured_kwargs["temperature"] == 0.2
+    assert captured_kwargs["max_tokens"] == 512
+    assert session.records[-1].cached_tokens == 120
+    assert session.records[-1].cost_usd == pytest.approx(0.0042)
+
+    # 2. Response without usage field
+    monkeypatch.setattr(litellm, "acompletion", AsyncMock(return_value={"choices": []}))
+    monkeypatch.setattr(litellm, "completion_cost", lambda **kwargs: 0.0)
+    await client.complete(
+        session,  # type: ignore[arg-type]
+        operation="plan",
+        messages=[{"role": "user", "content": "empty usage"}],
+    )
+    assert session.records[-1].prompt_tokens == 0
+    assert session.records[-1].cost_usd == 0.0
+
+    # 3. Custom 429 status_code exception exhausts max_retries -> raises SourceError
+    class _Custom429Error(Exception):
+        status_code = 429
+
+    calls_429 = 0
+
+    async def always_429(**kwargs: Any) -> Any:
+        nonlocal calls_429
+        calls_429 += 1
+        raise _Custom429Error("rate limit")
+
+    monkeypatch.setattr(litellm, "acompletion", always_429)
+    with pytest.raises(SourceError, match="LiteLLM request failed"):
+        await client.complete(None, operation="plan", messages=[{"role": "user", "content": "q"}])
+    assert calls_429 == 3  # initial + 2 retries
+
+    # 4. Non-transient ValueError fails immediately without retry
+    calls_val = 0
+
+    async def bad_arg(**kwargs: Any) -> Any:
+        nonlocal calls_val
+        calls_val += 1
+        raise ValueError("invalid schema")
+
+    monkeypatch.setattr(litellm, "acompletion", bad_arg)
+    with pytest.raises(SourceError):
+        await client.complete(None, operation="plan", messages=[{"role": "user", "content": "q"}])
+    assert calls_val == 1
+
+    # 5. BudgetExceededError inside acompletion propagates directly
+    monkeypatch.setattr(litellm, "acompletion", AsyncMock(side_effect=BudgetExceededError("cap hit")))
+    with pytest.raises(BudgetExceededError):
+        await client.complete(None, operation="plan", messages=[{"role": "user", "content": "q"}])
+
+
+class _FakeQueryPlanSession:
+    """In-memory AsyncSession double storing Query rows keyed by SHA-256 fingerprint."""
+
+    def __init__(self, initial: list[Query] | None = None) -> None:
+        self.queries: list[Query] = list(initial or [])
+        self.flushes = 0
+
+    def add(self, obj: Any) -> None:
+        if isinstance(obj, Query) and obj not in self.queries:
+            self.queries.append(obj)
+
+    async def flush(self) -> None:
+        self.flushes += 1
+
+    async def execute(self, stmt: Any) -> _FakeExecuteResult:
+        params = dict(stmt.compile().params)
+        fp = next((v for v in params.values() if isinstance(v, bytes)), None)
+        matched = [q for q in self.queries if q.fingerprint == fp]
+        rows = [_FakeRow((q,), ("query",)) for q in matched]
+        return _FakeExecuteResult(rows, entity_items=matched)
+
+
+async def test_get_or_create_planned_query_fingerprint_dedup_and_invalid_cached_plan() -> None:
+    assert plan_query is get_or_create_planned_query
+    session = _FakeQueryPlanSession()
+    no_key_settings = Settings(gemini_api_key=None)
+
+    # 1. Fresh query -> creates Query row, computes plan, returns reused=False
+    q_row1, plan1, reused1 = await get_or_create_planned_query(
+        session,  # type: ignore[arg-type]
+        "  Xu hướng nghỉên cứu cho học máy hiện nay là gì?  ",
+        filters=QueryFilters(year_from=2021),
+        settings=no_key_settings,
+    )
+    assert reused1 is False
+    assert len(session.queries) == 1
+    assert "machine learning" in plan1.semantic_query.lower()
+
+    # 2. Equivalent normalized query + same filters -> reuses existing Query row (reused=True)
+    llm_mock = AsyncMock(spec=LLMClient)
+    q_row2, plan2, reused2 = await get_or_create_planned_query(
+        session,  # type: ignore[arg-type]
+        "xu hướng nghỉên cứu cho học máy hiện nay là gì?",
+        filters=QueryFilters(year_from=2021),
+        llm_client=llm_mock,
+        settings=Settings(gemini_api_key="should-not-be-called-on-cache-hit"),
+    )
+    assert reused2 is True
+    assert q_row2.id == q_row1.id
+    assert plan2.semantic_query == plan1.semantic_query
+    llm_mock.complete.assert_not_awaited()
+
+    # 3. Corrupted cached plan dict on existing Query row -> re-plans in-place and returns reused=False
+    q_row1.plan = {"max_papers": -999}  # invalid QueryPlan (max_papers < 1 and missing fields)
+    q_row3, plan3, reused3 = await get_or_create_planned_query(
+        session,  # type: ignore[arg-type]
+        "xu hướng nghỉên cứu cho học máy hiện nay là gì?",
+        filters=QueryFilters(year_from=2021),
+        settings=no_key_settings,
+    )
+    assert reused3 is False
+    assert q_row3.id == q_row1.id
+    assert "machine learning" in plan3.semantic_query.lower()
