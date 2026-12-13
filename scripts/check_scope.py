@@ -90,7 +90,7 @@ def parse_ticket_scope(ticket_path: Path) -> dict[str, list[str]]:
 
 def changed_files(repo: Path, base: str | None) -> list[str]:
     files: set[str] = set()
-    cmds = [["git", "status", "--porcelain"]]
+    cmds = [["git", "status", "--porcelain", "-uall"]]
     if base:
         cmds.append(["git", "diff", "--name-only", f"{base}...HEAD"])
     for cmd in cmds:
