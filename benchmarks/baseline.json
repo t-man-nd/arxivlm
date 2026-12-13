@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "status": "placeholder",
+  "tolerance": 0.005,
+  "metrics": {
+    "recall_at_20": 0.0,
+    "ndcg_at_20": 0.0
+  }
+}
