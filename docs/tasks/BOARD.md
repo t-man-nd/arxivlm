@@ -2,7 +2,7 @@
 
 | ID | Title | Owner | Status | Branch |
 |----|-------|-------|--------|--------|
-| T-001 | M0 Scaffold Python package, DB models & Alembic | coder | Todo | t-001-scaffold |
+| T-001 | M0 Scaffold Python package, DB models & Alembic | coder | SpecTests | t-001-scaffold |
 | T-002 | M0 Infra Compose pgvector, shared HTTP client & A4 real fixtures | network-admin | Todo | t-002-infra-http |
 | T-003 | M1/M3 Normalize, Dedup/Merge & 5 Source Adapters | coder | Todo | t-003-sources-dedup |
 | T-004 | M2/S2 FastEmbed halfvec(384), Hybrid Search RRF/Exact & Versioning/Watch | coder | Todo | t-004-search-versioning |
