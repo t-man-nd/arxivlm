@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -379,3 +379,100 @@ async def test_source_adapter_protocol() -> None:
     paper = adapter.to_paper(page.items[0])
     assert paper.title == "graph neural networks"
     assert paper.source == "dummy"
+
+
+def test_vietnamese_unicode_and_mutable_defaults_edge_cases() -> None:
+    from arxivlm.core.schemas import (
+        AuthorIn,
+        CostSummary,
+        DatasetVersionOut,
+        PaperIn,
+        QueryPlan,
+        SearchStatus,
+        WatchOut,
+    )
+
+    vi_title = "Tổng quan các mô hình Truy xuất Tăng cường Sinh (RAG) cho Y sinh Tiếng Việt"
+    vi_author = "Nguyễn, Văn Ánh"
+    p1 = PaperIn(
+        title=vi_title,
+        abstract=None,
+        doi=None,
+        authors=[AuthorIn(name=vi_author)],
+    )
+    p2 = PaperIn(title="Second Paper")
+    p2.authors.append(AuthorIn(name="Tran, Binh"))
+    assert len(p1.authors) == 1, "Mutable default list must not leak across instances"
+
+    restored = PaperIn.model_validate_json(p1.model_dump_json())
+    assert restored.title == vi_title
+    assert restored.authors[0].name == vi_author
+    assert restored.abstract is None
+    assert restored.doi is None
+
+    vi_plan = QueryPlan(
+        intent="Tìm bài báo về mô hình ngôn ngữ lớn trong chẩn đoán lâm sàng",
+        language="vi",
+        semantic_query="large language models clinical diagnosis",
+    )
+    vi_plan.keywords.must.append("clinical")
+    fresh_plan = QueryPlan(intent="other", semantic_query="other")
+    assert fresh_plan.keywords.must == []
+    assert fresh_plan.filters.types == ["article", "preprint"]
+
+    with pytest.raises(ValidationError):
+        QueryPlan(intent="neg", semantic_query="neg", max_papers=-10)
+
+    qid = uuid4()
+    status = SearchStatus(query_id=qid, state="crawling", partial=True, paper_count=42)
+    assert status.partial is True
+    with pytest.raises(ValidationError):
+        SearchStatus(query_id=qid, state="unknown_state")  # type: ignore[arg-type]
+
+    now = datetime.now(tz=UTC)
+    dv = DatasetVersionOut(
+        id=1,
+        query_id=qid,
+        version_num=1,
+        paper_count=42,
+        sha256_manifest="a" * 64,
+        created_at=now,
+    )
+    assert len(dv.sha256_manifest) == 64
+
+    watch = WatchOut(id=1, query_id=qid, interval_hours=168, latest_new_papers_count=3)
+    assert watch.enabled is True
+    assert watch.latest_new_papers_count == 3
+
+    cost = CostSummary(
+        daily_cost_usd=0.12,
+        total_cost_usd=1.45,
+        total_prompt_tokens=15000,
+        total_cached_tokens=8000,
+        by_model={"gemini/gemini-2.5-flash": 0.12},
+        by_operation={"plan": 0.12},
+    )
+    assert cost.daily_budget_usd == pytest.approx(5.0)
+    assert cost.total_cached_tokens == 8000
+
+
+def test_structured_logging_json_and_console_output(capsys: pytest.CaptureFixture[str]) -> None:
+    from arxivlm.core.logging import configure_logging, get_logger
+
+    configure_logging(level="INFO", json_logs=True)
+    bound_logger = get_logger("arxivlm.verify", query_id="q-001", source="arxiv")
+    bound_logger.info("crawl_page_done", fetched=100)
+
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out.strip().splitlines()[-1])
+    assert payload["event"] == "crawl_page_done"
+    assert payload["query_id"] == "q-001"
+    assert payload["source"] == "arxiv"
+    assert payload["fetched"] == 100
+    assert payload["level"] == "info"
+
+    configure_logging(level="DEBUG", json_logs=False)
+    plain_logger = get_logger("arxivlm.console")
+    plain_logger.debug("console_smoke_test")
+    console_out = capsys.readouterr().out
+    assert "console_smoke_test" in console_out
