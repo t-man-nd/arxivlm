@@ -101,7 +101,12 @@ class Settings(BaseSettings):
 
     # Shared HTTP & per-source official rate limits
     http_timeout_seconds: float = Field(default=30.0, gt=0.0)
+    http_connect_timeout_seconds: float = Field(default=10.0, gt=0.0)
     http_max_retries: int = Field(default=4, ge=0)
+    http_base_backoff_seconds: float = Field(default=1.0, ge=0.0)
+    http_max_backoff_seconds: float = Field(default=30.0, gt=0.0)
+    http_circuit_threshold: int = Field(default=5, ge=1)
+    http_circuit_recovery_seconds: float = Field(default=60.0, gt=0.0)
     arxiv_max_rate: float = 1.0
     arxiv_time_period: float = 3.0
     arxiv_concurrency: int = 1
@@ -115,6 +120,7 @@ class Settings(BaseSettings):
     s2_time_period: float = 1.0
     s2_concurrency: int = 1
     pubmed_max_rate: float = 3.0
+    pubmed_api_key_max_rate: float = 10.0
     pubmed_time_period: float = 1.0
     pubmed_concurrency: int = 3
 

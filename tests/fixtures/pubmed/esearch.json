@@ -1,0 +1,20 @@
+{
+  "header": {
+    "type": "esearch",
+    "version": "0.3"
+  },
+  "esearchresult": {
+    "count": "1296",
+    "retmax": "3",
+    "retstart": "0",
+    "querykey": "1",
+    "webenv": "MCID_6b1e27fd03d21c9e540d5b13",
+    "idlist": [
+      "43174381",
+      "43173735",
+      "43172082"
+    ],
+    "translationset": [],
+    "querytranslation": "\"retrieval augmented generation\"[Title/Abstract]"
+  }
+}

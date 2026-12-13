@@ -1,0 +1,116 @@
+{
+  "total": 19293,
+  "token": "PCOKWVSKJJGM4TWNJNI3EUSQJIWVNUSRKBFEYK2JFUBHFI4VBSJE3DIMFSJBHDKSFRGRHU4SBRJC3ESMRUWS2EQNJSJQZTKTKPGU3DKTKOJUYLBNSVRGWAPZ6EKJS",
+  "data": [
+    {
+      "paperId": "000c10948b78410fe2da06e5d7ea6df989b7f148",
+      "externalIds": {
+        "DOI": "10.18653/2026.emnlp-industry.40",
+        "CorpusId": 295427587
+      },
+      "title": "Longitudinal-aware Evaluation of Retrieval-Augmented Generation over Evolving Credit Policy Documents",
+      "venue": "Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing: Industry Track",
+      "year": 2026,
+      "citationCount": 1,
+      "openAccessPdf": {
+        "url": "https://aclanthology.org/2026.emnlp-industry.40.pdf",
+        "status": "GOLD",
+        "license": "CCBY",
+        "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.18653/2026.emnlp-industry.40?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.18653/2026.emnlp-industry.40, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+      },
+      "publicationTypes": [
+        "Conference"
+      ],
+      "publicationDate": null,
+      "journal": {
+        "name": "Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing: Industry Track"
+      },
+      "authors": [
+        {
+          "authorId": "2379949682",
+          "name": "Kyosuke Morita"
+        },
+        {
+          "authorId": "2359457318",
+          "name": "Jack Sanderson"
+        },
+        {
+          "authorId": "2525521558",
+          "name": "Holly Hewitt"
+        }
+      ],
+      "abstract": null
+    },
+    {
+      "paperId": "0014eb40806120a7a5a94b70c0ca8c3d2d10c723",
+      "externalIds": {
+        "DOI": "10.1109/ICOSICS70095.2026.11746770",
+        "CorpusId": 295382560
+      },
+      "title": "A Scalable Multilingual Query Response Model Using LLaMA 3.2-Based Language Translation and Agentic Retrieval-Augmented Generation",
+      "venue": "2026 International Conference on Secure IoT and Cybersecurity (ICOSICS)",
+      "year": 2026,
+      "citationCount": 0,
+      "openAccessPdf": {
+        "url": "",
+        "status": "CLOSED",
+        "license": null,
+        "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1109/ICOSICS70095.2026.11746770?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1109/ICOSICS70095.2026.11746770, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+      },
+      "publicationTypes": [
+        "Conference"
+      ],
+      "publicationDate": "2026-09-01",
+      "journal": {
+        "name": "2026 International Conference on Secure IoT and Cybersecurity (ICOSICS)",
+        "pages": "1614-1624"
+      },
+      "authors": [
+        {
+          "authorId": "2524930437",
+          "name": "R. Sheeba"
+        },
+        {
+          "authorId": "9110101",
+          "name": "L. M. Gladence"
+        }
+      ],
+      "abstract": "Modern Question-Answering (QA) systems rely on Large Language Models (LLMs), the inference latency of which can vary substantially with input complexity. Although previous work has explored end-to-end throughput and model size tradeoffs, little attention has been paid to the precise relationship between the linguistic complexity of a query and the time spent in prompt evaluation. Despite increasing research attention to text ranking, most studies focus on monolingual scenarios, with a particular emphasis on English-language contexts. Improving reasoning performance in lower-resource languages is challenging, as we lack large amounts of data. Medium- and low-resource languages have been neglected despite these advancements, since the majority of attention has been on English and other high-resource languages. Therefore, a multilingual query response system is designed to bridge linguistic diversity by enabling seamless interaction across regional languages. Various regional texts are collected from benchmark datasets, as the proposed system accepts user queries in regional texts. Then, an LLaMA 3.2-based translation module is utilized to convert them into English. Following this, an Agentic Retrieval-Augmented Generation (A-RAG) model is employed to interpret the translated query and generate accurate responses. Once the response is generated in English, it is translated back into the user's original regional language using the LLaMA 3.2 model to ensure accessibility. The proposed model is useful for different applications like customer support, education, and knowledge access systems. The proposed approach enhances cross-lingual information retrieval and reduces language barriers. The effectiveness of the suggested approach in maintaining semantic accuracy is validated among conventional models."
+    },
+    {
+      "paperId": "001a2333c4f7f9815033ac1bed388a2658811da1",
+      "externalIds": {
+        "DOI": "10.1145/3843776.3844671",
+        "CorpusId": 292699935
+      },
+      "title": "RAWL: Retrieval-Augmented Smart Contract Repair using Weisfeiler-Lehman-Based Retrieval",
+      "venue": "Proceedings of the 7th International Workshop on Automated Program Repair",
+      "year": 2026,
+      "citationCount": 0,
+      "openAccessPdf": {
+        "url": "https://dl.acm.org/doi/pdf/10.1145/3843776.3844671?download=true",
+        "status": "HYBRID",
+        "license": "CCBY",
+        "disclaimer": "Notice: Paper or abstract available at https://api.unpaywall.org/v2/10.1145/3843776.3844671?email=<INSERT_YOUR_EMAIL> or https://doi.org/10.1145/3843776.3844671, which is subject to the license by the author or copyright owner provided with this content. Please go to the source to verify the license and copyright information for your use."
+      },
+      "publicationTypes": [
+        "Book"
+      ],
+      "publicationDate": "2026-10-08",
+      "journal": {
+        "name": "Proceedings of the 7th International Workshop on Automated Program Repair"
+      },
+      "authors": [
+        {
+          "authorId": "2219273531",
+          "name": "Chihiro Kado"
+        },
+        {
+          "authorId": "2243457608",
+          "name": "Tatsuhiro Tsuchiya"
+        }
+      ],
+      "abstract": "Smart contracts are at risk of significant financial losses due to vulnerabilities in their program logic. To mitigate such damages, various automated program repair tools have been proposed. However, existing tools, especially those based on Large Language Models (LLMs), may introduce unintended changes to the original functionality even when they successfully remove vulnerabilities. To improve the repair performance of LLM-based approaches while preserving functionality, we propose RAWL, a Retrieval-Augmented Generation (RAG)-based approach for smart contract vulnerability repair. RAWL incorporates a Weisfeiler-Lehman (WL) algorithm-based Abstract Syntax Tree (AST) retrieval mechanism as its RAG component. By applying the WL algorithm to ASTs, RAWL encodes the structural information of the vulnerability-related portion of the AST into a compact representation, enabling the retrieval of structurally relevant contracts as repair references. We evaluate RAWL and a non-RAG-based approach on 43 vulnerable contracts, executing each approach five times per contract, resulting in 215 generated outputs for both methods. RAWL produced 203 valid patches (93%) and at least one valid patch for all 43 contracts (100%), whereas the baseline approach produced 170 valid patches (79%) and at least one valid patch for 40 contracts (93%). The results indicate that RAWL effectively leveraged retrieved contracts when necessary, achieving higher repair performance than the non-RAG-based approach."
+    }
+  ]
+}

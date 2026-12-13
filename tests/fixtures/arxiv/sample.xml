@@ -1,0 +1,112 @@
+<?xml version='1.0' encoding='utf-8'?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <id>https://arxiv.org/api/rt7hTUvOSraVAoSHsSvSsyIAJHM</id>
+  <title>arXiv Query: search_query=ti:"Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" OR (cat:cs.CL AND jr:"Transactions of the Association for Computational Linguistics")&amp;id_list=&amp;start=0&amp;max_results=3</title>
+  <updated>2026-12-13T05:09:37Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=ti:%22Retrieval-Augmented+Generation+for+Knowledge-Intensive+NLP+Tasks%22+OR+(cat:cs.CL+AND+jr:%22Transactions+of+the+Association+for+Computational+Linguistics%22)&amp;start=0&amp;max_results=3&amp;id_list=" type="application/atom+xml" />
+  <opensearch:itemsPerPage>3</opensearch:itemsPerPage>
+  <opensearch:totalResults>54</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2005.11401v4</id>
+    <title>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</title>
+    <updated>2021-04-12T15:42:18Z</updated>
+    <link href="https://arxiv.org/abs/2005.11401v4" rel="alternate" type="text/html" />
+    <link href="https://arxiv.org/pdf/2005.11401v4" rel="related" type="application/pdf" title="pdf" />
+    <summary>Large pre-trained language models have been shown to store factual knowledge in their parameters, and achieve state-of-the-art results when fine-tuned on downstream NLP tasks. However, their ability to access and precisely manipulate knowledge is still limited, and hence on knowledge-intensive tasks, their performance lags behind task-specific architectures. Additionally, providing provenance for their decisions and updating their world knowledge remain open research problems. Pre-trained models with a differentiable access mechanism to explicit non-parametric memory can overcome this issue, but have so far been only investigated for extractive downstream tasks. We explore a general-purpose fine-tuning recipe for retrieval-augmented generation (RAG) -- models which combine pre-trained parametric and non-parametric memory for language generation. We introduce RAG models where the parametric memory is a pre-trained seq2seq model and the non-parametric memory is a dense vector index of Wikipedia, accessed with a pre-trained neural retriever. We compare two RAG formulations, one which conditions on the same retrieved passages across the whole generated sequence, the other can use different passages per token. We fine-tune and evaluate our models on a wide range of knowledge-intensive NLP tasks and set the state-of-the-art on three open domain QA tasks, outperforming parametric seq2seq models and task-specific retrieve-and-extract architectures. For language generation tasks, we find that RAG models generate more specific, diverse and factual language than a state-of-the-art parametric-only seq2seq baseline.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom" />
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom" />
+    <published>2020-05-22T21:34:34Z</published>
+    <arxiv:comment>Accepted at NeurIPS 2020</arxiv:comment>
+    <arxiv:primary_category term="cs.CL" />
+    <author>
+      <name>Patrick Lewis</name>
+    </author>
+    <author>
+      <name>Ethan Perez</name>
+    </author>
+    <author>
+      <name>Aleksandra Piktus</name>
+    </author>
+    <author>
+      <name>Fabio Petroni</name>
+    </author>
+    <author>
+      <name>Vladimir Karpukhin</name>
+    </author>
+    <author>
+      <name>Naman Goyal</name>
+    </author>
+    <author>
+      <name>Heinrich Küttler</name>
+    </author>
+    <author>
+      <name>Mike Lewis</name>
+    </author>
+    <author>
+      <name>Wen-tau Yih</name>
+    </author>
+    <author>
+      <name>Tim Rocktäschel</name>
+    </author>
+    <author>
+      <name>Sebastian Riedel</name>
+    </author>
+    <author>
+      <name>Douwe Kiela</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2010.10453v1</id>
+    <title>Modeling Content and Context with Deep Relational Learning</title>
+    <updated>2020-10-20T17:09:35Z</updated>
+    <link href="https://arxiv.org/abs/2010.10453v1" rel="alternate" type="text/html" />
+    <link href="https://arxiv.org/pdf/2010.10453v1" rel="related" type="application/pdf" title="pdf" />
+    <summary>Building models for realistic natural language tasks requires dealing with long texts and accounting for complicated structural dependencies. Neural-symbolic representations have emerged as a way to combine the reasoning capabilities of symbolic methods, with the expressiveness of neural networks. However, most of the existing frameworks for combining neural and symbolic representations have been designed for classic relational learning tasks that work over a universe of symbolic entities and relations. In this paper, we present DRaiL, an open-source declarative framework for specifying deep relational models, designed to support a variety of NLP scenarios. Our framework supports easy integration with expressive language encoders, and provides an interface to study the interactions between representation, inference and learning.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom" />
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom" />
+    <published>2020-10-20T17:09:35Z</published>
+    <arxiv:comment>TACL pre-MIT Press version</arxiv:comment>
+    <arxiv:primary_category term="cs.CL" />
+    <arxiv:journal_ref>Transactions of the Association for Computational Linguistics, 2021</arxiv:journal_ref>
+    <author>
+      <name>Maria Leonor Pacheco</name>
+    </author>
+    <author>
+      <name>Dan Goldwasser</name>
+    </author>
+    <arxiv:doi>10.1162/tacl_a_00357</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1162/tacl_a_00357" title="doi" />
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2507.11408v2</id>
+    <title>KisMATH: Do LLMs Have Knowledge of Implicit Structures in Mathematical Reasoning?</title>
+    <updated>2026-01-19T08:53:46Z</updated>
+    <link href="https://arxiv.org/abs/2507.11408v2" rel="alternate" type="text/html" />
+    <link href="https://arxiv.org/pdf/2507.11408v2" rel="related" type="application/pdf" title="pdf" />
+    <summary>Chain-of-thought (CoT) traces have been shown to improve performance of large language models on a plethora of reasoning tasks, yet there is no consensus on the mechanism by which this boost is achieved. To shed more light on this, we introduce Causal CoT Graphs (CCGraphs), which are directed acyclic graphs automatically extracted from reasoning traces that model fine-grained causal dependencies in language-model outputs. A collection of 1671 mathematical reasoning problems from MATH500, GSM8K, and AIME, together with their associated CCGraphs, has been compiled into our dataset -- KisMATH. Our detailed empirical analysis with 15 open-weight LLMs shows that (i) reasoning nodes in the CCGraphs are causal contributors to the final answer, which we argue is constitutive of reasoning; and (ii) LLMs emphasize the reasoning paths captured by the CCGraphs, indicating that the models internally realize structures similar to our graphs. KisMATH enables controlled, graph-aligned interventions and opens avenues for further investigation into the role of CoT in LLM reasoning.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom" />
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom" />
+    <published>2025-07-15T15:28:37Z</published>
+    <arxiv:comment>Pre-print; Accepted to TACL</arxiv:comment>
+    <arxiv:primary_category term="cs.CL" />
+    <arxiv:journal_ref>Transactions of the Association for Computational Linguistics (2026) 14</arxiv:journal_ref>
+    <author>
+      <name>Soumadeep Saha</name>
+    </author>
+    <author>
+      <name>Akshay Chaturvedi</name>
+    </author>
+    <author>
+      <name>Saptarshi Saha</name>
+    </author>
+    <author>
+      <name>Utpal Garain</name>
+    </author>
+    <author>
+      <name>Nicholas Asher</name>
+    </author>
+    <arxiv:doi>10.1162/TACL.a.729</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1162/TACL.a.729" title="doi" />
+  </entry>
+</feed>
