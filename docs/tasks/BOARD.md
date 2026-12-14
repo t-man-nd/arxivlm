@@ -7,8 +7,8 @@
 | T-003 | M1/M3 Normalize, Dedup/Merge & 5 Source Adapters | coder | Done | t-003-sources-dedup |
 | T-004 | M2/S2 FastEmbed halfvec(384), Hybrid Search RRF/Exact & Versioning/Watch | coder | Done | t-004-search-versioning |
 | T-005 | M3/M4/S3 Streaming Crawler, Procrastinate Worker, Planner & Budget Guard | coder | Done | t-005-crawler-planner-budget |
-| T-006 | M5/M6 Polars Export, SQL Stats/Clusters, RAG Answer, FastAPI + SSE + HTMX UI | coder | SpecTests | t-006-api-rag-ui |
-| T-007 | S1 Recall Benchmark Suite (~20 queries) & Regression Gate | coder | Todo | t-007-recall-benchmark |
+| T-006 | M5/M6 Polars Export, SQL Stats/Clusters, RAG Answer, FastAPI + SSE + HTMX UI | coder | Done | t-006-api-rag-ui |
+| T-007 | S1 Recall Benchmark Suite (~20 queries) & Regression Gate | coder | SpecTests | t-007-recall-benchmark |
 
 ## Blocked
 - *(Note)* Live Gemini API calls require `GEMINI_API_KEY` in `.env` before live LLM execution (planner & `/ask` also support deterministic fallback / LiteLLM configurable provider; unit & integration tests mock LiteLLM).
