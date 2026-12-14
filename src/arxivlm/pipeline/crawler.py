@@ -326,7 +326,8 @@ async def run_fanout_crawl(
                         _redistribute_unused_locked(src)
                     return
 
-                papers = [adapter.to_paper(raw_item) for raw_item in page.items]
+                over_limit = len(page.items) > req_limit
+                papers = [adapter.to_paper(raw_item) for raw_item in page.items[:req_limit]]
                 page_cosines = [float(score_fn(p)) for p in papers]
 
                 reached_global_cap = False
@@ -340,7 +341,7 @@ async def run_fanout_crawl(
                     else:
                         source_has_more[src] = True
 
-                has_next = page.next_cursor is not None and page.next_cursor != cursor
+                has_next = over_limit or (page.next_cursor is not None and page.next_cursor != cursor)
                 source_has_more[src] = has_next
 
                 if reached_global_cap or stop_all:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import unicodedata
 from collections import defaultdict
 from collections.abc import Sequence
@@ -372,7 +373,7 @@ async def upsert_papers(
 
     if to_embed:
         texts = [format_paper_text(p.title, p.abstract) for p in to_embed]
-        vectors = embedder.embed_texts(texts)
+        vectors = await asyncio.to_thread(embedder.embed_texts, texts)
         for paper_obj, vec in zip(to_embed, vectors, strict=True):
             paper_obj.embedding = vec
 
