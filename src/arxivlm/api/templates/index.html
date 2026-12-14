@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>arxivLM — Scientific Literature Search, Versioned Datasets & Grounded RAG</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 1.5rem; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+    .brand p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; }
+    .meta-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 0.82rem; }
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.3rem 0.75rem;
+      color: var(--muted);
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .card h2, .card h3 { margin-top: 0; }
+    .search-grid {
+      display: grid;
+      grid-template-columns: 1fr 120px 120px 140px auto;
+      gap: 0.75rem;
+      align-items: end;
+    }
+    @media (max-width: 860px) {
+      .search-grid { grid-template-columns: 1fr 1fr; }
+    }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.95rem;
+    }
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      background: var(--accent-strong);
+      color: #fff;
+      border: 1px solid transparent;
+      border-radius: 0.5rem;
+      padding: 0.6rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { filter: brightness(1.1); text-decoration: none; }
+    .btn-secondary {
+      background: var(--panel-alt);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge-ready { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .badge-crawling { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge-failed { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.75rem 0; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .answer-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 1rem;
+      white-space: pre-wrap;
+      font-size: 0.94rem;
+    }
+    .alert { padding: 0.8rem 1rem; border-radius: 0.5rem; margin: 0.75rem 0; }
+    .alert-error { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--err); color: #fca5a5; }
+    .htmx-indicator { display: none; color: var(--accent); font-size: 0.85rem; }
+    .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>arxivLM</h1>
+        <p>Multi-source scientific search (arXiv · OpenAlex · Crossref · Semantic Scholar · PubMed), versioned datasets &amp; grounded RAG</p>
+      </div>
+      <div class="meta-bar">
+        <span class="pill">
+          S3 Daily Spend: ${{ "%.4f"|format(cost.daily_cost_usd) }} / ${{ "%.2f"|format(cost.daily_budget_usd) }}
+        </span>
+        <span class="pill">
+          LLM: {% if has_gemini_key %}Gemini Active{% else %}Offline SQL Fallback{% endif %}
+        </span>
+        <a class="pill" href="/stats/cost" target="_blank">Cost JSON</a>
+        <a class="pill" href="/eval/recall" target="_blank">S1 Recall JSON</a>
+      </div>
+    </header>
+
+    <section class="card">
+      <form hx-post="/ui/search" hx-target="#workspace" hx-indicator="#search-spinner">
+        <div class="search-grid">
+          <div>
+            <label for="query-input">Research Query (English or Vietnamese)</label>
+            <input
+              id="query-input"
+              name="query"
+              type="text"
+              required
+              placeholder="e.g. retrieval augmented generation for medical QA / Xu hướng nghiên cứu học máy"
+            />
+          </div>
+          <div>
+            <label for="year-from">Year From</label>
+            <input id="year-from" name="year_from" type="number" min="1900" max="2100" placeholder="2020" />
+          </div>
+          <div>
+            <label for="year-to">Year To</label>
+            <input id="year-to" name="year_to" type="number" min="1900" max="2100" placeholder="2026" />
+          </div>
+          <div>
+            <label for="max-papers">Max Papers (≤10k)</label>
+            <input id="max-papers" name="max_papers" type="number" min="10" max="10000" value="1000" />
+          </div>
+          <div>
+            <button type="submit">Search &amp; Build Dataset</button>
+          </div>
+        </div>
+        <div style="margin-top: 0.6rem;">
+          <span id="search-spinner" class="htmx-indicator">Planning query &amp; checking local coverage...</span>
+          {% if recent_queries %}
+            <span class="muted">Recent:
+              {% for rq in recent_queries[:5] %}
+                <a
+                  href="#"
+                  hx-get="/ui/workspace/{{ rq.id }}"
+                  hx-target="#workspace"
+                  style="margin-right: 0.6rem;"
+                >{{ rq.raw_text[:45] }}</a>
+              {% endfor %}
+            </span>
+          {% endif %}
+        </div>
+      </form>
+    </section>
+
+    <main id="workspace">
+      <div class="card">
+        <h3>Ready for Discovery</h3>
+        <p class="muted">
+          Submit a scientific topic above to fan out across official scholarly APIs, deduplicate by DOI / arXiv / PMID / title hash,
+          freeze an immutable SHA-256 versioned dataset (Parquet zstd / CSV / JSONL), inspect SQL statistics &amp; embedding topic clusters,
+          and ask grounded research questions with verified <code>[n]</code> citations.
+        </p>
+        {% if watches %}
+          <h4>Saved Watch Queries (S2)</h4>
+          <table>
+            <thead>
+              <tr>
+                <th>Watch ID</th>
+                <th>Query ID</th>
+                <th>Interval</th>
+                <th>Latest Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for w in watches %}
+                <tr>
+                  <td>#{{ w.id }}</td>
+                  <td><a href="#" hx-get="/ui/workspace/{{ w.query_id }}" hx-target="#workspace">{{ w.query_id }}</a></td>
+                  <td>Every {{ w.interval_hours }}h</td>
+                  <td>{{ w.latest_new_papers_count }} new papers</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+      </div>
+    </main>
+  </div>
+</body>
+</html>

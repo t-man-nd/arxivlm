@@ -1,0 +1,226 @@
+<div
+  id="workspace-panel"
+  {% if status.state in ("planning", "crawling", "indexing") %}
+    hx-get="/ui/workspace/{{ query_id }}"
+    hx-trigger="every 2s"
+    hx-target="#workspace"
+    hx-swap="innerHTML"
+  {% endif %}
+>
+  <section class="card">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">
+      <div>
+        <h2 style="margin-bottom: 0.25rem;">{{ raw_query }}</h2>
+        <div class="muted">
+          Query ID: <code>{{ query_id }}</code>
+          {% if plan.get("semantic_query") %}
+            · Semantic Plan: <em>{{ plan.get("semantic_query") }}</em>
+          {% endif %}
+        </div>
+      </div>
+      <div>
+        {% if status.state == "ready" %}
+          <span class="badge badge-ready">READY · {{ total_papers }} papers{% if status.latest_version %} · v{{ status.latest_version }}{% endif %}</span>
+        {% elif status.state == "failed" %}
+          <span class="badge badge-failed">FAILED</span>
+        {% else %}
+          <span class="badge badge-crawling">{{ status.state|upper }} · {{ status.paper_count }} papers indexed...</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if status.per_source_fetched %}
+      <div class="toolbar">
+        <span class="muted">Fetched per source:</span>
+        {% for src, cnt in status.per_source_fetched.items() %}
+          <span class="pill">{{ src }}: {{ cnt }}</span>
+        {% endfor %}
+        {% if status.failed_sources %}
+          <span class="badge badge-failed">Partial (failed: {{ status.failed_sources|join(", ") }})</span>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if status.state == "ready" %}
+      <div class="toolbar">
+        <a class="btn" href="/search/{{ query_id }}/dataset?format=parquet">Download Parquet (zstd)</a>
+        <a class="btn btn-secondary" href="/search/{{ query_id }}/dataset?format=csv">Download CSV</a>
+        <a class="btn btn-secondary" href="/search/{{ query_id }}/dataset?format=jsonl">Download JSONL</a>
+        <a class="btn btn-secondary" href="/search/{{ query_id }}/versions" target="_blank">S2 Versions JSON ({{ versions|length }})</a>
+        <form hx-post="/ui/queries/{{ query_id }}/watch" hx-target="#watch-feedback" style="display: inline-flex; gap: 0.4rem;">
+          <input type="hidden" name="interval_hours" value="168" />
+          <button type="submit" class="btn btn-secondary">Watch Weekly (S2)</button>
+        </form>
+        <span id="watch-feedback"></span>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if status.state == "ready" %}
+    <section class="card">
+      <h3>Grounded Q&amp;A over Dataset (RAG + SQL Tools)</h3>
+      <form hx-post="/ui/ask" hx-target="#ask-result" hx-indicator="#ask-spinner">
+        <input type="hidden" name="query_id" value="{{ query_id }}" />
+        <div style="display: grid; grid-template-columns: 1fr 130px auto; gap: 0.75rem; align-items: end;">
+          <div>
+            <label for="ask-question">Ask about trends, methods, comparisons, or publication statistics</label>
+            <input
+              id="ask-question"
+              name="question"
+              type="text"
+              required
+              placeholder="e.g. How many papers were published per year and what are the major research clusters?"
+            />
+          </div>
+          <div>
+            <label for="ask-version">Pin Version (S2)</label>
+            <select id="ask-version" name="version">
+              <option value="">Latest{% if status.latest_version %} (v{{ status.latest_version }}){% endif %}</option>
+              {% for ver in versions %}
+                <option value="{{ ver.version_num }}">v{{ ver.version_num }} ({{ ver.paper_count }}p)</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <button type="submit">Ask Dataset</button>
+          </div>
+        </div>
+        <span id="ask-spinner" class="htmx-indicator" style="margin-top: 0.5rem;">Running SQL tools &amp; synthesizing cited answer...</span>
+      </form>
+      <div id="ask-result" style="margin-top: 1rem;"></div>
+    </section>
+
+    {% if stats %}
+      <div class="grid-3">
+        <section class="card">
+          <h3>Publications by Year</h3>
+          <table>
+            <thead><tr><th>Year</th><th>Papers</th></tr></thead>
+            <tbody>
+              {% for row in stats.get("by_year", []) %}
+                <tr><td>{{ row.year }}</td><td>{{ row.count }}</td></tr>
+              {% else %}
+                <tr><td colspan="2" class="muted">No dated records</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <h3>Top Venues</h3>
+          <table>
+            <thead><tr><th>Venue</th><th>Papers</th></tr></thead>
+            <tbody>
+              {% for row in stats.get("top_venues", [])[:10] %}
+                <tr><td>{{ row.venue }}</td><td>{{ row.count }}</td></tr>
+              {% else %}
+                <tr><td colspan="2" class="muted">No venue metadata</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <h3>Top Authors &amp; Sources</h3>
+          <table>
+            <thead><tr><th>Author</th><th>Papers</th></tr></thead>
+            <tbody>
+              {% for row in stats.get("top_authors", [])[:6] %}
+                <tr><td>{{ row.author }}</td><td>{{ row.count }}</td></tr>
+              {% else %}
+                <tr><td colspan="2" class="muted">No author records</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="toolbar" style="margin-top: 0.75rem;">
+            {% for s in stats.get("sources", []) %}
+              <span class="pill">{{ s.source }}: {{ s.count }}</span>
+            {% endfor %}
+          </div>
+        </section>
+      </div>
+
+      {% if stats.get("topic_clusters") %}
+        <section class="card">
+          <h3>Embedding Topic Clusters (Pure-Numpy K-Means)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Cluster</th>
+                <th>Size / Share</th>
+                <th>Recent Share</th>
+                <th>Representative Papers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cl in stats.get("topic_clusters", []) %}
+                <tr>
+                  <td>#{{ cl.cluster_id + 1 }}</td>
+                  <td>{{ cl.size }} ({{ cl.share_pct }}%)</td>
+                  <td>{{ cl.recent_share_pct }}% ({{ cl.get("growth_trend", "stable") }})</td>
+                  <td>
+                    {% for rep in cl.get("representative_papers", [])[:3] %}
+                      <div>
+                        • {{ rep.title }}
+                        {% if rep.doi %}<span class="muted">({{ rep.doi }})</span>{% endif %}
+                      </div>
+                    {% endfor %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+
+  <section class="card">
+    <h3>Ranked Dataset Papers (Showing {{ papers|length }} of {{ total_papers }})</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Title &amp; Authors</th>
+          <th>Venue</th>
+          <th>First Published</th>
+          <th>Citations</th>
+          <th>Sources / IDs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in papers %}
+          <tr>
+            <td>{{ p.rank or loop.index }}</td>
+            <td>
+              <strong>{{ p.title }}</strong>
+              {% if p.authors %}
+                <div class="muted">{{ p.authors[:5]|join(", ") }}{% if p.authors|length > 5 %} et al.{% endif %}</div>
+              {% endif %}
+              {% if p.abstract %}
+                <details style="margin-top: 0.3rem;">
+                  <summary class="muted" style="cursor: pointer;">Abstract</summary>
+                  <div class="muted" style="margin-top: 0.3rem;">{{ p.abstract }}</div>
+                </details>
+              {% endif %}
+            </td>
+            <td>{{ p.venue or "—" }}</td>
+            <td>{{ p.first_published or "—" }}</td>
+            <td>{{ p.citation_count if p.citation_count is not none else "—" }}</td>
+            <td>
+              <div>{{ p.sources|join(", ") }}</div>
+              {% if p.doi %}
+                <div><a href="https://doi.org/{{ p.doi }}" target="_blank" rel="noopener">DOI: {{ p.doi }}</a></div>
+              {% endif %}
+              {% if p.arxiv_id %}
+                <div><a href="https://arxiv.org/abs/{{ p.arxiv_id }}" target="_blank" rel="noopener">arXiv:{{ p.arxiv_id }}</a></div>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="muted">Papers are being discovered and indexed...</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
