@@ -1,4 +1,977 @@
 {
   "version": 1,
-  "queries": []
+  "description": "S1 20-query multilingual (Vi + En) systematic-review recall & nDCG benchmark suite with cross-source duplicates and hard distractors.",
+  "queries": [
+    {
+      "id": "vi-01-ml-trends",
+      "query": "Xu hướng nghỉên cứu cho học máy hiện nay là gì?",
+      "relevant_keys": [
+        "10.1126/science.aaa8415",
+        "10.1145/2347736.2347755",
+        "2002.04803"
+      ]
+    },
+    {
+      "id": "vi-02-rag",
+      "query": "Tổng quan các phương pháp truy xuất tăng cường sinh cho mô hình ngôn ngữ lớn",
+      "relevant_keys": [
+        "10.48550/arxiv.2005.11401",
+        "arxiv:2312.10997",
+        "2310.11511"
+      ]
+    },
+    {
+      "id": "vi-03-deep-learning",
+      "query": "Tổng quan nghiên cứu về học sâu và mạng nơ ron tích chập trong thị giác máy tính",
+      "relevant_keys": [
+        "10.1038/nature14539",
+        "1512.03385",
+        "10.1145/3065386"
+      ]
+    },
+    {
+      "id": "vi-04-medical-qa",
+      "query": "Ứng dụng mô hình ngôn ngữ lớn trong hỏi đáp y tế và chẩn đoán y khoa lâm sàng",
+      "relevant_keys": [
+        "10.1038/s41586-023-06291-2",
+        "1909.06146",
+        "2305.09617"
+      ]
+    },
+    {
+      "id": "en-05-transformers",
+      "query": "Self-attention and bidirectional transformer architectures with IO-aware exact attention",
+      "relevant_keys": [
+        "1706.03762",
+        "1810.04805",
+        "2205.14135"
+      ]
+    },
+    {
+      "id": "en-06-diffusion",
+      "query": "Denoising diffusion probabilistic models and score-based latent generative image synthesis",
+      "relevant_keys": [
+        "2006.11239",
+        "10.1109/cvpr52688.2022.01042",
+        "2011.13456"
+      ]
+    },
+    {
+      "id": "en-07-federated-learning",
+      "query": "Federated learning optimization on decentralized heterogeneous non-IID client networks",
+      "relevant_keys": [
+        "1602.05629",
+        "10.1561/2200000083",
+        "1812.06127"
+      ]
+    },
+    {
+      "id": "en-08-gnn",
+      "query": "Graph neural networks, graph convolutional message passing, and inductive graph attention representation learning",
+      "relevant_keys": [
+        "1609.02907",
+        "1706.02216",
+        "1710.10903"
+      ]
+    },
+    {
+      "id": "en-09-rlhf-alignment",
+      "query": "Reinforcement learning from human feedback, direct preference optimization, and constitutional harmlessness alignment",
+      "relevant_keys": [
+        "2203.02155",
+        "2305.18290",
+        "2212.08073"
+      ]
+    },
+    {
+      "id": "en-10-continual-learning",
+      "query": "Continual lifelong learning without forgetting and overcoming catastrophic forgetting in neural networks",
+      "relevant_keys": [
+        "10.1073/pnas.1611835114",
+        "10.1016/j.neunet.2019.01.012",
+        "10.1109/tpami.2017.2773081"
+      ]
+    },
+    {
+      "id": "en-11-protein-folding",
+      "query": "Atomic-level protein structure prediction and protein interactions with AlphaFold and evolutionary three-track networks",
+      "relevant_keys": [
+        "doi:10.1038/s41586-021-03819-2",
+        "10.1126/science.ade2574",
+        "10.1126/science.abj8754"
+      ]
+    },
+    {
+      "id": "en-12-quantum-ml",
+      "query": "Quantum machine learning and variational quantum algorithms in Hilbert feature spaces",
+      "relevant_keys": [
+        "10.1038/nature23474",
+        "10.1038/s42254-021-00348-9",
+        "10.1103/physrevlett.122.040504"
+      ]
+    },
+    {
+      "id": "en-13-causal-inference",
+      "query": "Causal inference overview, structural causal representation learning, and individual treatment effect estimation",
+      "relevant_keys": [
+        "10.1214/09-ss057",
+        "1606.03976",
+        "10.1109/jproc.2021.3058954"
+      ]
+    },
+    {
+      "id": "en-14-lora-peft",
+      "query": "Parameter-efficient transfer learning, LoRA low-rank adaptation, and QLoRA quantized LLM finetuning",
+      "relevant_keys": [
+        "2106.09685",
+        "2305.14314",
+        "1902.00751"
+      ]
+    },
+    {
+      "id": "en-15-multimodal-vlm",
+      "query": "Multimodal visual language models, visual instruction tuning, and natural language visual supervision",
+      "relevant_keys": [
+        "2103.00020",
+        "2304.08485",
+        "2204.14198"
+      ]
+    },
+    {
+      "id": "en-16-nerf-3dgs",
+      "query": "Neural radiance fields, multiresolution hash graphics primitives, and 3D Gaussian splatting for view synthesis",
+      "relevant_keys": [
+        "2003.08934",
+        "10.1145/3592433",
+        "10.1145/3528223.3530127"
+      ]
+    },
+    {
+      "id": "en-17-timeseries",
+      "query": "Long-sequence time-series forecasting with PatchTST, Informer transformers, and deep learning surveys",
+      "relevant_keys": [
+        "2012.07436",
+        "2211.14730",
+        "10.1098/rsta.2020.0209"
+      ]
+    },
+    {
+      "id": "en-18-differential-privacy",
+      "query": "Algorithmic foundations of differential privacy, Renyi differential privacy, and differentially private deep learning",
+      "relevant_keys": [
+        "10.1145/2976749.2978318",
+        "10.1561/0400000042",
+        "10.1109/csf.2017.11"
+      ]
+    },
+    {
+      "id": "en-19-nas",
+      "query": "Neural architecture search survey, reinforcement learning controller search, and DARTS differentiable architecture search",
+      "relevant_keys": [
+        "1611.01578",
+        "1806.09055",
+        "1808.05377"
+      ]
+    },
+    {
+      "id": "en-20-ai-agents",
+      "query": "Autonomous large language model agents survey, ReAct synergizing reasoning and acting, and Toolformer tool use",
+      "relevant_keys": [
+        "2210.03629",
+        "2302.04761",
+        "10.1007/s11704-024-40231-1"
+      ]
+    }
+  ],
+  "corpus": [
+    {
+      "title": "Machine learning: Trends, perspectives, and prospects",
+      "abstract": "Machine learning addresses how to build computers that improve automatically through experience. We review current machine learning research trends, core methods, perspectives, and future prospects across science and industry.",
+      "first_published": "2015-07-17",
+      "authors": [{"name": "Michael I. Jordan"}, {"name": "Tom M. Mitchell"}],
+      "doi": "https://doi.org/10.1126/science.aaa8415",
+      "venue": "Science",
+      "citation_count": 9800,
+      "source": "crossref"
+    },
+    {
+      "title": "A Few Useful Things to Know About Machine Learning",
+      "abstract": "A survey and practical review of fundamental machine learning principles, generalization, overfitting, feature engineering, and current research lessons for machine learning practitioners.",
+      "first_published": "2012-10-01",
+      "authors": [{"name": "Pedro Domingos"}],
+      "doi": "10.1145/2347736.2347755",
+      "venue": "Communications of the ACM",
+      "citation_count": 6400,
+      "source": "crossref"
+    },
+    {
+      "title": "Machine Learning in Python: Main Developments and Technology Trends in Data Science, Machine Learning, and Artificial Intelligence",
+      "abstract": "This survey reviews current machine learning research trends, classical machine learning libraries, automated machine learning, and modern artificial intelligence developments.",
+      "first_published": "2020-02-12",
+      "authors": [{"name": "Sebastian Raschka"}, {"name": "Joshua Patterson"}, {"name": "Corey Nolet"}],
+      "doi": "10.3390/info11040193",
+      "arxiv_id": "2002.04803v2",
+      "venue": "Information",
+      "citation_count": 1500,
+      "source": "arxiv"
+    },
+    {
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "abstract": "We explore retrieval-augmented generation models that combine pre-trained parametric language model memory with non-parametric dense retrieval indices for knowledge-intensive generation.",
+      "first_published": "2020-05-22",
+      "authors": [{"name": "Patrick Lewis"}, {"name": "Ethan Perez"}, {"name": "Aleksandra Piktus"}],
+      "doi": "https://doi.org/10.48550/arXiv.2005.11401",
+      "arxiv_id": "2005.11401v4",
+      "venue": "NeurIPS",
+      "citation_count": 8200,
+      "source": "arxiv"
+    },
+    {
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "abstract": "Retrieval augmented generation for large language models on knowledge intensive NLP benchmarks.",
+      "first_published": "2020-12-06",
+      "authors": [{"name": "Lewis, Patrick"}, {"name": "Perez, Ethan"}],
+      "doi": "10.48550/arxiv.2005.11401",
+      "venue": "Advances in Neural Information Processing Systems",
+      "citation_count": 8350,
+      "source": "crossref"
+    },
+    {
+      "title": "Retrieval-Augmented Generation for Large Language Models: A Survey",
+      "abstract": "A comprehensive survey and review of retrieval-augmented generation methods for large language models, covering naive, advanced, and modular retrieval augmented generation paradigms.",
+      "first_published": "2023-12-18",
+      "authors": [{"name": "Yunfan Gao"}, {"name": "Yun Xiong"}, {"name": "Xinyu Gao"}],
+      "arxiv_id": "arXiv:2312.10997v2",
+      "venue": "arXiv",
+      "citation_count": 2100,
+      "source": "arxiv"
+    },
+    {
+      "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",
+      "abstract": "We introduce Self-RAG, a retrieval-augmented generation method that trains a large language model to adaptively retrieve passages, generate responses, and critique output factuality.",
+      "first_published": "2023-10-17",
+      "authors": [{"name": "Akari Asai"}, {"name": "Zeqiu Wu"}, {"name": "Yizhong Wang"}],
+      "arxiv_id": "2310.11511v1",
+      "venue": "ICLR",
+      "citation_count": 1400,
+      "source": "arxiv"
+    },
+    {
+      "title": "Deep learning",
+      "abstract": "Deep learning allows computational models composed of multiple processing layers to learn representations. This review surveys convolutional neural networks for computer vision and deep learning advances.",
+      "first_published": "2015-05-28",
+      "authors": [{"name": "Yann LeCun"}, {"name": "Yoshua Bengio"}, {"name": "Geoffrey Hinton"}],
+      "doi": "https://doi.org/10.1038/NATURE14539",
+      "pmid": "26017442",
+      "venue": "Nature",
+      "citation_count": 78000,
+      "source": "crossref"
+    },
+    {
+      "title": "Deep Residual Learning for Image Recognition",
+      "abstract": "We present a residual deep learning framework to ease the training of very deep convolutional neural networks for computer vision image recognition and object detection.",
+      "first_published": "2015-12-10",
+      "authors": [{"name": "Kaiming He"}, {"name": "Xiangyu Zhang"}, {"name": "Shaoqing Ren"}, {"name": "Jian Sun"}],
+      "doi": "10.1109/cvpr.2016.90",
+      "arxiv_id": "1512.03385v1",
+      "venue": "CVPR",
+      "citation_count": 195000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Deep Residual Learning for Image Recognition",
+      "abstract": "Residual convolutional neural networks for computer vision recognition.",
+      "first_published": "2016-06-27",
+      "authors": [{"name": "He, Kaiming"}, {"name": "Zhang, Xiangyu"}],
+      "doi": "https://doi.org/10.1109/CVPR.2016.90",
+      "venue": "IEEE Conference on Computer Vision and Pattern Recognition",
+      "citation_count": 196000,
+      "source": "openalex"
+    },
+    {
+      "title": "ImageNet Classification with Deep Convolutional Neural Networks",
+      "abstract": "We trained a large, deep convolutional neural network to classify 1.2 million high-resolution images in the ImageNet computer vision benchmark using deep learning.",
+      "first_published": "2012-12-03",
+      "authors": [{"name": "Alex Krizhevsky"}, {"name": "Ilya Sutskever"}, {"name": "Geoffrey E. Hinton"}],
+      "doi": "10.1145/3065386",
+      "venue": "Communications of the ACM",
+      "citation_count": 130000,
+      "source": "crossref"
+    },
+    {
+      "title": "Large language models encode clinical knowledge",
+      "abstract": "We present Med-PaLM and MultiMedQA to evaluate large language models in medical question answering, clinical diagnosis reasoning, and biomedical clinical applications.",
+      "first_published": "2022-12-26",
+      "authors": [{"name": "Karan Singhal"}, {"name": "Shekoofeh Azizi"}, {"name": "Tao Tu"}],
+      "doi": "10.1038/s41586-023-06291-2",
+      "arxiv_id": "2212.13138v1",
+      "pmid": "37438534",
+      "venue": "Nature",
+      "citation_count": 3200,
+      "source": "pubmed"
+    },
+    {
+      "title": "Large language models encode clinical knowledge",
+      "abstract": "Evaluating large language models on clinical medical question answering.",
+      "first_published": "2023-07-12",
+      "authors": [{"name": "Singhal, Karan"}],
+      "pmid": "PMID: 37438534",
+      "venue": "Nature",
+      "citation_count": 3250,
+      "source": "openalex"
+    },
+    {
+      "title": "PubMedQA: A Dataset for Biomedical Research Question Answering",
+      "abstract": "We introduce PubMedQA, a biomedical and clinical medical question answering dataset for reasoning over medical diagnosis abstracts with language models.",
+      "first_published": "2019-09-13",
+      "authors": [{"name": "Qiao Jin"}, {"name": "Bhuwan Dhingra"}, {"name": "Zhengping Liu"}],
+      "doi": "10.18653/v1/d19-1259",
+      "arxiv_id": "1909.06146v1",
+      "venue": "EMNLP",
+      "citation_count": 1600,
+      "source": "arxiv"
+    },
+    {
+      "title": "Towards Expert-Level Medical Question Answering with Large Language Models",
+      "abstract": "We introduce Med-PaLM 2, demonstrating applications of large language models for medical question answering, clinical diagnosis support, and physician-level clinical evaluation.",
+      "first_published": "2023-05-16",
+      "authors": [{"name": "Karan Singhal"}, {"name": "Tao Tu"}, {"name": "Juraj Gottweis"}],
+      "doi": "10.1038/s41591-024-03423-7",
+      "arxiv_id": "2305.09617v2",
+      "venue": "Nature Medicine",
+      "citation_count": 1450,
+      "source": "arxiv"
+    },
+    {
+      "title": "Attention Is All You Need",
+      "abstract": "We propose a new network architecture, the Transformer, based solely on multi-head self-attention mechanisms, dispensing with recurrence and convolutions entirely for sequence modeling.",
+      "first_published": "2017-06-12",
+      "authors": [{"name": "Ashish Vaswani"}, {"name": "Noam Shazeer"}, {"name": "Niki Parmar"}],
+      "arxiv_id": "https://arxiv.org/abs/1706.03762v7",
+      "venue": "NeurIPS",
+      "citation_count": 140000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Attention Is All You Need",
+      "abstract": "Transformer sequence transduction models built purely on self-attention.",
+      "first_published": "2017-12-04",
+      "authors": [{"name": "Vaswani, Ashish"}, {"name": "Shazeer, Noam"}],
+      "arxiv_id": "1706.03762",
+      "s2_id": "204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+      "venue": "Advances in Neural Information Processing Systems",
+      "citation_count": 141000,
+      "source": "semantic_scholar"
+    },
+    {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "abstract": "We introduce BERT, designed to pre-train deep bidirectional transformer representations from unlabeled text by jointly conditioning on left and right self-attention context.",
+      "first_published": "2018-10-11",
+      "authors": [{"name": "Jacob Devlin"}, {"name": "Ming-Wei Chang"}, {"name": "Kenton Lee"}, {"name": "Kristina Toutanova"}],
+      "arxiv_id": "1810.04805v2",
+      "venue": "NAACL",
+      "citation_count": 115000,
+      "source": "arxiv"
+    },
+    {
+      "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+      "abstract": "We propose FlashAttention, an IO-aware exact self-attention algorithm that uses tiling to reduce GPU memory reads and accelerate long-sequence transformer architectures.",
+      "first_published": "2022-05-27",
+      "authors": [{"name": "Tri Dao"}, {"name": "Daniel Y. Fu"}, {"name": "Stefano Ermon"}, {"name": "Atri Rudra"}, {"name": "Christopher Re"}],
+      "arxiv_id": "2205.14135v2",
+      "venue": "NeurIPS",
+      "citation_count": 3900,
+      "source": "arxiv"
+    },
+    {
+      "title": "Denoising Diffusion Probabilistic Models",
+      "abstract": "We present high-quality generative image synthesis results using denoising diffusion probabilistic models trained on a weighted variational bound connected to Langevin score matching.",
+      "first_published": "2020-06-19",
+      "authors": [{"name": "Jonathan Ho"}, {"name": "Ajay Jain"}, {"name": "Pieter Abbeel"}],
+      "arxiv_id": "2006.11239v2",
+      "venue": "NeurIPS",
+      "citation_count": 18500,
+      "source": "arxiv"
+    },
+    {
+      "title": "High-Resolution Image Synthesis with Latent Diffusion Models",
+      "abstract": "By applying denoising diffusion probabilistic models in the latent space of pretrained autoencoders, latent diffusion achieves state-of-the-art generative image synthesis efficiency.",
+      "first_published": "2021-12-20",
+      "authors": [{"name": "Robin Rombach"}, {"name": "Andreas Blattmann"}, {"name": "Dominik Lorenz"}, {"name": "Bjorn Ommer"}],
+      "doi": "https://doi.org/10.1109/CVPR52688.2022.01042",
+      "arxiv_id": "2112.10752v2",
+      "venue": "CVPR",
+      "citation_count": 17200,
+      "source": "crossref"
+    },
+    {
+      "title": "Score-Based Generative Modeling through Stochastic Differential Equations",
+      "abstract": "We unify score-based generative modeling and denoising diffusion probabilistic models through continuous-time stochastic differential equations for high-fidelity image synthesis.",
+      "first_published": "2020-11-26",
+      "authors": [{"name": "Yang Song"}, {"name": "Jascha Sohl-Dickstein"}, {"name": "Diederik P. Kingma"}, {"name": "Stefano Ermon"}],
+      "arxiv_id": "2011.13456v2",
+      "venue": "ICLR",
+      "citation_count": 8700,
+      "source": "arxiv"
+    },
+    {
+      "title": "Communication-Efficient Learning of Deep Networks from Decentralized Data",
+      "abstract": "We introduce FederatedAveraging for federated learning of deep networks on decentralized non-IID client data while reducing communication rounds by an order of magnitude.",
+      "first_published": "2016-02-17",
+      "authors": [{"name": "H. Brendan McMahan"}, {"name": "Eider Moore"}, {"name": "Daniel Ramage"}],
+      "arxiv_id": "1602.05629v4",
+      "venue": "AISTATS",
+      "citation_count": 31000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Advances and Open Problems in Federated Learning",
+      "abstract": "This survey reviews federated learning optimization on decentralized heterogeneous non-IID client networks, communication efficiency, privacy, and robustness.",
+      "first_published": "2019-12-10",
+      "authors": [{"name": "Peter Kairouz"}, {"name": "H. Brendan McMahan"}, {"name": "Virginia Smith"}],
+      "doi": "10.1561/2200000083",
+      "arxiv_id": "1912.04977v3",
+      "venue": "Foundations and Trends in Machine Learning",
+      "citation_count": 8900,
+      "source": "crossref"
+    },
+    {
+      "title": "Federated Optimization in Heterogeneous Networks",
+      "abstract": "We propose FedProx to tackle systems and statistical non-IID heterogeneity in federated learning optimization across decentralized client networks.",
+      "first_published": "2018-12-14",
+      "authors": [{"name": "Tian Li"}, {"name": "Anit Kumar Sahu"}, {"name": "Manzil Zaheer"}, {"name": "Virginia Smith"}],
+      "arxiv_id": "1812.06127v5",
+      "venue": "MLSys",
+      "citation_count": 6200,
+      "source": "arxiv"
+    },
+    {
+      "title": "Semi-Supervised Classification with Graph Convolutional Networks",
+      "abstract": "We present a scalable graph neural network approach for semi-supervised node classification on graph-structured data via localized first-order spectral graph convolutional layers.",
+      "first_published": "2016-09-09",
+      "authors": [{"name": "Thomas N. Kipf"}, {"name": "Max Welling"}],
+      "arxiv_id": "1609.02907v4",
+      "venue": "ICLR",
+      "citation_count": 34000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Inductive Representation Learning on Large Graphs",
+      "abstract": "We present GraphSAGE, an inductive graph neural network framework that generates node embeddings by sampling and aggregating neighborhood message passing features.",
+      "first_published": "2017-06-07",
+      "authors": [{"name": "William L. Hamilton"}, {"name": "Rex Ying"}, {"name": "Jure Leskovec"}],
+      "arxiv_id": "1706.02216v4",
+      "venue": "NeurIPS",
+      "citation_count": 21000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Graph Attention Networks",
+      "abstract": "We present graph attention networks, novel message passing graph neural network architectures operating on graph-structured data using masked self-attentional layers.",
+      "first_published": "2017-10-30",
+      "authors": [{"name": "Petar Velickovic"}, {"name": "Guillem Cucurull"}, {"name": "Arantxa Casanova"}, {"name": "Yoshua Bengio"}],
+      "arxiv_id": "1710.10903v3",
+      "venue": "ICLR",
+      "citation_count": 22500,
+      "source": "arxiv"
+    },
+    {
+      "title": "Training language models to follow instructions with human feedback",
+      "abstract": "We align language models with user intent via reinforcement learning from human feedback (RLHF), producing InstructGPT models preferred over much larger unaligned models.",
+      "first_published": "2022-03-04",
+      "authors": [{"name": "Long Ouyang"}, {"name": "Jeff Wu"}, {"name": "Xu Jiang"}, {"name": "Paul Christiano"}],
+      "arxiv_id": "2203.02155v1",
+      "venue": "NeurIPS",
+      "citation_count": 14500,
+      "source": "arxiv"
+    },
+    {
+      "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+      "abstract": "Direct Preference Optimization (DPO) aligns language models directly from human preference data without explicit reward modeling or reinforcement learning from human feedback sampling.",
+      "first_published": "2023-05-29",
+      "authors": [{"name": "Rafael Rafailov"}, {"name": "Archit Sharma"}, {"name": "Eric Mitchell"}, {"name": "Chelsea Finn"}],
+      "arxiv_id": "2305.18290v2",
+      "venue": "NeurIPS",
+      "citation_count": 4800,
+      "source": "arxiv"
+    },
+    {
+      "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+      "abstract": "Closed-form preference optimization for language model alignment.",
+      "first_published": "2023-12-10",
+      "authors": [{"name": "Rafailov, Rafael"}, {"name": "Sharma, Archit"}],
+      "venue": "Advances in Neural Information Processing Systems",
+      "citation_count": 4850,
+      "source": "semantic_scholar"
+    },
+    {
+      "title": "Constitutional AI: Harmlessness from AI Feedback",
+      "abstract": "We experiment with Constitutional AI alignment methods for training a harmless AI assistant through self-critique, preference modeling, and reinforcement learning feedback.",
+      "first_published": "2022-12-15",
+      "authors": [{"name": "Yuntao Bai"}, {"name": "Saurav Kadavath"}, {"name": "Sandipan Kundu"}, {"name": "Jared Kaplan"}],
+      "arxiv_id": "2212.08073v1",
+      "venue": "arXiv",
+      "citation_count": 2900,
+      "source": "arxiv"
+    },
+    {
+      "title": "Overcoming catastrophic forgetting in neural networks",
+      "abstract": "We introduce Elastic Weight Consolidation (EWC) for continual lifelong learning, enabling neural networks to learn sequential tasks while overcoming catastrophic forgetting.",
+      "first_published": "2016-12-02",
+      "authors": [{"name": "James Kirkpatrick"}, {"name": "Razvan Pascanu"}, {"name": "Neil Rabinowitz"}, {"name": "Raia Hadsell"}],
+      "doi": "10.1073/pnas.1611835114",
+      "arxiv_id": "1612.00796v2",
+      "pmid": "28292907",
+      "venue": "Proceedings of the National Academy of Sciences",
+      "citation_count": 9100,
+      "source": "pubmed"
+    },
+    {
+      "title": "Continual lifelong learning with neural networks: A review",
+      "abstract": "We critically review continual lifelong learning approaches that mitigate catastrophic forgetting in neural networks, including regularization, dynamic architectures, and memory replay.",
+      "first_published": "2018-02-21",
+      "authors": [{"name": "German I. Parisi"}, {"name": "Ronald Kemker"}, {"name": "Jose L. Part"}, {"name": "Stefan Wermter"}],
+      "doi": "10.1016/j.neunet.2019.01.012",
+      "arxiv_id": "1802.07569v4",
+      "venue": "Neural Networks",
+      "citation_count": 4600,
+      "source": "crossref"
+    },
+    {
+      "title": "Learning without Forgetting",
+      "abstract": "Learning without Forgetting trains convolutional neural networks continually on new tasks using only new task examples while preserving original capabilities without catastrophic forgetting.",
+      "first_published": "2016-06-29",
+      "authors": [{"name": "Zhizhong Li"}, {"name": "Derek Hoiem"}],
+      "doi": "10.1109/tpami.2017.2773081",
+      "arxiv_id": "1606.09282v3",
+      "venue": "IEEE Transactions on Pattern Analysis and Machine Intelligence",
+      "citation_count": 6300,
+      "source": "crossref"
+    },
+    {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "abstract": "We present AlphaFold, a deep neural network incorporating evolutionary and physical constraints for atomic-level protein structure prediction and protein folding accuracy.",
+      "first_published": "2021-07-15",
+      "authors": [{"name": "John Jumper"}, {"name": "Richard Evans"}, {"name": "Alexander Pritzel"}, {"name": "Demis Hassabis"}],
+      "doi": "https://doi.org/10.1038/s41586-021-03819-2",
+      "pmid": "34265844",
+      "venue": "Nature",
+      "citation_count": 32000,
+      "source": "pubmed"
+    },
+    {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "abstract": "AlphaFold atomic accuracy protein folding structure prediction.",
+      "first_published": "2021-07-15",
+      "authors": [{"name": "Jumper, John"}, {"name": "Hassabis, Demis"}],
+      "doi": "10.1038/s41586-021-03819-2",
+      "openalex_id": "https://openalex.org/W3177828909",
+      "venue": "Nature",
+      "citation_count": 32400,
+      "source": "openalex"
+    },
+    {
+      "title": "Evolutionary-scale prediction of atomic-level protein structure with a language model",
+      "abstract": "We demonstrate ESMFold, using large evolutionary protein language models for direct atomic-level protein structure prediction and fast metagenomic protein folding.",
+      "first_published": "2023-03-16",
+      "authors": [{"name": "Zeming Lin"}, {"name": "Halil Akin"}, {"name": "Roshan Rao"}, {"name": "Alexander Rives"}],
+      "doi": "10.1126/science.ade2574",
+      "pmid": "36927031",
+      "venue": "Science",
+      "citation_count": 3400,
+      "source": "pubmed"
+    },
+    {
+      "title": "Accurate prediction of protein structures and interactions using a three-track neural network",
+      "abstract": "We develop RoseTTAFold, a three-track neural network integrating sequence, distance, and coordinate tracks for accurate protein structure prediction and protein-protein interactions.",
+      "first_published": "2021-07-15",
+      "authors": [{"name": "Minkyung Baek"}, {"name": "Frank DiMaio"}, {"name": "Ivan Anishchenko"}, {"name": "David Baker"}],
+      "doi": "10.1126/science.abj8754",
+      "pmid": "34282049",
+      "venue": "Science",
+      "citation_count": 5600,
+      "source": "pubmed"
+    },
+    {
+      "title": "Quantum machine learning",
+      "abstract": "We review quantum machine learning algorithms, quantum linear algebra subroutines, and parameterized quantum circuits that process classical and quantum states in Hilbert spaces.",
+      "first_published": "2016-11-28",
+      "authors": [{"name": "Jacob Biamonte"}, {"name": "Peter Wittek"}, {"name": " Nicola Pancotti"}, {"name": "Seth Lloyd"}],
+      "doi": "10.1038/nature23474",
+      "arxiv_id": "1611.09347v2",
+      "venue": "Nature",
+      "citation_count": 5900,
+      "source": "crossref"
+    },
+    {
+      "title": "Variational quantum algorithms",
+      "abstract": "Variational quantum algorithms train parameterized quantum circuits with classical optimizers for quantum machine learning, chemistry simulation, and combinatorial optimization.",
+      "first_published": "2020-12-16",
+      "authors": [{"name": "Marco Cerezo"}, {"name": "Andrew Arrasmith"}, {"name": "Ryan Babbush"}, {"name": "Patrick J. Coles"}],
+      "doi": "10.1038/s42254-021-00348-9",
+      "arxiv_id": "2012.09265v2",
+      "venue": "Nature Reviews Physics",
+      "citation_count": 4700,
+      "source": "crossref"
+    },
+    {
+      "title": "Quantum Machine Learning in Feature Hilbert Spaces",
+      "abstract": "We connect quantum machine learning and kernel methods by nonlinearly mapping data into high-dimensional quantum Hilbert feature spaces via variational quantum circuits.",
+      "first_published": "2018-03-19",
+      "authors": [{"name": "Maria Schuld"}, {"name": "Nathan Killoran"}],
+      "doi": "10.1103/physrevlett.122.040504",
+      "arxiv_id": "1803.07128v1",
+      "venue": "Physical Review Letters",
+      "citation_count": 2400,
+      "source": "crossref"
+    },
+    {
+      "title": "Causal inference in statistics: An overview",
+      "abstract": "This methodological overview presents structural causal models, directed acyclic graphs, do-calculus interventions, counterfactuals, and causal inference identification.",
+      "first_published": "2009-01-01",
+      "authors": [{"name": "Judea Pearl"}],
+      "doi": "10.1214/09-ss057",
+      "venue": "Statistics Surveys",
+      "citation_count": 6900,
+      "source": "crossref"
+    },
+    {
+      "title": "Estimating individual treatment effect: generalization bounds and algorithms",
+      "abstract": "We derive generalization bounds and balanced representation learning algorithms for causal inference and estimating individual treatment effect from observational data.",
+      "first_published": "2016-06-13",
+      "authors": [{"name": "Uri Shalit"}, {"name": "Fredrik D. Johansson"}, {"name": "David Sontag"}],
+      "arxiv_id": "1606.03976v5",
+      "venue": "ICML",
+      "citation_count": 2800,
+      "source": "arxiv"
+    },
+    {
+      "title": "Toward Causal Representation Learning",
+      "abstract": "We combine structural causal inference models with machine learning to establish principles of causal representation learning under interventions and distribution shifts.",
+      "first_published": "2021-02-22",
+      "authors": [{"name": "Bernhard Scholkopf"}, {"name": "Francesco Locatello"}, {"name": "Stefan Bauer"}, {"name": "Yoshua Bengio"}],
+      "doi": "10.1109/jproc.2021.3058954",
+      "arxiv_id": "2102.11107v2",
+      "venue": "Proceedings of the IEEE",
+      "citation_count": 2700,
+      "source": "crossref"
+    },
+    {
+      "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+      "abstract": "We propose LoRA, a parameter-efficient fine-tuning approach that freezes pretrained LLM weights and injects trainable low-rank adaptation decomposition matrices into transformer layers.",
+      "first_published": "2021-06-17",
+      "authors": [{"name": "Edward J. Hu"}, {"name": "Yelong Shen"}, {"name": "Phillip Wallis"}, {"name": "Weizhu Chen"}],
+      "arxiv_id": "2106.09685v2",
+      "venue": "ICLR",
+      "citation_count": 15200,
+      "source": "arxiv"
+    },
+    {
+      "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+      "abstract": "Low-rank adaptation for parameter-efficient fine-tuning of large language models.",
+      "first_published": "2022-04-25",
+      "authors": [{"name": "Hu, Edward J."}, {"name": "Shen, Yelong"}],
+      "arxiv_id": "arXiv:2106.09685",
+      "venue": "International Conference on Learning Representations",
+      "citation_count": 15300,
+      "source": "openalex"
+    },
+    {
+      "title": "QLoRA: Efficient Finetuning of Quantized LLMs",
+      "abstract": "We present QLoRA, backpropagating gradients through a frozen 4-bit NormalFloat quantized LLM into LoRA low-rank parameter-efficient fine-tuning adapters.",
+      "first_published": "2023-05-23",
+      "authors": [{"name": "Tim Dettmers"}, {"name": "Artidoro Pagnoni"}, {"name": "Ari Holtzman"}, {"name": "Luke Zettlemoyer"}],
+      "arxiv_id": "2305.14314v1",
+      "venue": "NeurIPS",
+      "citation_count": 6100,
+      "source": "arxiv"
+    },
+    {
+      "title": "Parameter-Efficient Transfer Learning for NLP",
+      "abstract": "We introduce bottleneck adapter modules for parameter-efficient transfer learning and fine-tuning of large pretrained transformer language models without full weight updates.",
+      "first_published": "2019-02-02",
+      "authors": [{"name": "Neil Houlsby"}, {"name": "Andrei Giurgiu"}, {"name": "Stanislaw Jastrzebski"}, {"name": "Sylvain Gelly"}],
+      "arxiv_id": "1902.00751v2",
+      "venue": "ICML",
+      "citation_count": 6700,
+      "source": "arxiv"
+    },
+    {
+      "title": "Learning Transferable Visual Models From Natural Language Supervision",
+      "abstract": "CLIP learns multimodal visual representations directly from natural language supervision via contrastive pretraining over 400 million image-text pairs for zero-shot transfer.",
+      "first_published": "2021-02-26",
+      "authors": [{"name": "Alec Radford"}, {"name": "Jong Wook Kim"}, {"name": "Chris Hallacy"}, {"name": "Ilya Sutskever"}],
+      "arxiv_id": "2103.00020v1",
+      "venue": "ICML",
+      "citation_count": 33000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Visual Instruction Tuning",
+      "abstract": "We introduce LLaVA, an end-to-end trained large multimodal vision-language model connecting a visual encoder and LLM via multimodal visual instruction tuning.",
+      "first_published": "2023-04-17",
+      "authors": [{"name": "Haotian Liu"}, {"name": "Chunyuan Li"}, {"name": "Qingyang Wu"}, {"name": "Yong Jae Lee"}],
+      "arxiv_id": "2304.08485v2",
+      "venue": "NeurIPS",
+      "citation_count": 7800,
+      "source": "arxiv"
+    },
+    {
+      "title": "Flamingo: a Visual Language Model for Few-Shot Learning",
+      "abstract": "Flamingo is a family of multimodal visual language models bridging pretrained vision encoders and large language models for few-shot multimodal image and video reasoning.",
+      "first_published": "2022-04-29",
+      "authors": [{"name": "Jean-Baptiste Alayrac"}, {"name": "Jeff Donahue"}, {"name": "Pauline Luc"}, {"name": "Karen Simonyan"}],
+      "arxiv_id": "2204.14198v2",
+      "venue": "NeurIPS",
+      "citation_count": 5400,
+      "source": "arxiv"
+    },
+    {
+      "title": "NeRF: Representing Scenes as Neural Radiance Fields for View Synthesis",
+      "abstract": "We present neural radiance fields (NeRF), optimizing a continuous 5D volumetric scene function with differentiable volume rendering for photorealistic novel view synthesis.",
+      "first_published": "2020-03-19",
+      "authors": [{"name": "Ben Mildenhall"}, {"name": "Pratul P. Srinivasan"}, {"name": "Matthew Tancik"}, {"name": "Ravi Ramamoorthi"}],
+      "arxiv_id": "2003.08934v2",
+      "venue": "ECCV",
+      "citation_count": 14800,
+      "source": "arxiv"
+    },
+    {
+      "title": "3D Gaussian Splatting for Real-Time Radiance Field Rendering",
+      "abstract": "We introduce 3D Gaussian splatting with anisotropic covariance optimization and fast tile-based alpha rasterization for real-time neural radiance field novel view synthesis.",
+      "first_published": "2023-08-08",
+      "authors": [{"name": "Bernhard Kerbl"}, {"name": "Georgios Kopanas"}, {"name": "Thomas Leimkuhler"}, {"name": "George Drettakis"}],
+      "doi": "https://doi.org/10.1145/3592433",
+      "arxiv_id": "2308.04079v1",
+      "venue": "ACM Transactions on Graphics",
+      "citation_count": 5900,
+      "source": "crossref"
+    },
+    {
+      "title": "3D Gaussian Splatting for Real-Time Radiance Field Rendering",
+      "abstract": "Real-time radiance field view synthesis using 3D Gaussian splatting.",
+      "first_published": "2023-08-08",
+      "authors": [{"name": "Kerbl, Bernhard"}, {"name": "Drettakis, George"}],
+      "doi": "DOI:10.1145/3592433",
+      "venue": "SIGGRAPH",
+      "citation_count": 5950,
+      "source": "semantic_scholar"
+    },
+    {
+      "title": "Instant Neural Graphics Primitives with a Multiresolution Hash Encoding",
+      "abstract": "We propose a multiresolution hash encoding for instant neural graphics primitives that accelerates neural radiance fields training and view synthesis rendering to seconds.",
+      "first_published": "2022-01-16",
+      "authors": [{"name": "Thomas Muller"}, {"name": "Alex Evans"}, {"name": "Christoph Schied"}, {"name": "Alexander Keller"}],
+      "doi": "10.1145/3528223.3530127",
+      "arxiv_id": "2201.05989v2",
+      "venue": "ACM Transactions on Graphics",
+      "citation_count": 4300,
+      "source": "crossref"
+    },
+    {
+      "title": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting",
+      "abstract": "We design Informer with ProbSparse attention and self-attention distilling to solve quadratic complexity in long-sequence transformer time-series forecasting.",
+      "first_published": "2020-12-14",
+      "authors": [{"name": "Haoyi Zhou"}, {"name": "Shanghang Zhang"}, {"name": "Jieqi Peng"}, {"name": "Wancai Zhang"}],
+      "arxiv_id": "2012.07436v3",
+      "venue": "AAAI",
+      "citation_count": 5200,
+      "source": "arxiv"
+    },
+    {
+      "title": "A Time Series is Worth 64 Words: Long-term Forecasting with Transformers",
+      "abstract": "We propose PatchTST, segmenting multivariate series into subseries patches with channel-independent transformers for long-term time-series forecasting accuracy.",
+      "first_published": "2022-11-27",
+      "authors": [{"name": "Yuqi Nie"}, {"name": "Nam H. Nguyen"}, {"name": "Phanwadee Sinthong"}, {"name": "Jayant Kalagnanam"}],
+      "arxiv_id": "2211.14730v2",
+      "venue": "ICLR",
+      "citation_count": 2600,
+      "source": "arxiv"
+    },
+    {
+      "title": "Time-series forecasting with deep learning: a survey",
+      "abstract": "This survey reviews deep learning architectures for long-horizon time-series forecasting, including temporal convolutional networks, recurrent encoders, and attention transformers.",
+      "first_published": "2020-04-28",
+      "authors": [{"name": "Bryan Lim"}, {"name": "Stefan Zohren"}],
+      "doi": "10.1098/rsta.2020.0209",
+      "arxiv_id": "2004.13408v2",
+      "venue": "Philosophical Transactions of the Royal Society A",
+      "citation_count": 2100,
+      "source": "crossref"
+    },
+    {
+      "title": "Deep Learning with Differential Privacy",
+      "abstract": "We develop differentially private stochastic gradient descent (DP-SGD) and moments accountant bounds for training deep learning models with strong differential privacy guarantees.",
+      "first_published": "2016-07-01",
+      "authors": [{"name": "Martin Abadi"}, {"name": "Andy Chu"}, {"name": "Ian Goodfellow"}, {"name": "Ilya Mironov"}],
+      "doi": "10.1145/2976749.2978318",
+      "arxiv_id": "1607.00133v2",
+      "venue": "ACM CCS",
+      "citation_count": 8800,
+      "source": "crossref"
+    },
+    {
+      "title": "The Algorithmic Foundations of Differential Privacy",
+      "abstract": "A foundational monograph introducing the mathematical definitions, composition theorems, mechanisms, and algorithmic foundations of differential privacy.",
+      "first_published": "2014-08-11",
+      "authors": [{"name": "Cynthia Dwork"}, {"name": "Aaron Roth"}],
+      "doi": "10.1561/0400000042",
+      "venue": "Foundations and Trends in Theoretical Computer Science",
+      "citation_count": 14900,
+      "source": "crossref"
+    },
+    {
+      "title": "Renyi Differential Privacy",
+      "abstract": "We propose Renyi differential privacy as a natural relaxation of differential privacy well-suited for tight privacy composition accounting under Gaussian mechanisms.",
+      "first_published": "2017-02-24",
+      "authors": [{"name": "Ilya Mironov"}],
+      "doi": "10.1109/csf.2017.11",
+      "arxiv_id": "1702.07476v2",
+      "venue": "IEEE Computer Security Foundations Symposium",
+      "citation_count": 2700,
+      "source": "crossref"
+    },
+    {
+      "title": "Neural Architecture Search with Reinforcement Learning",
+      "abstract": "We use a recurrent controller trained with policy gradient reinforcement learning for neural architecture search to automatically design high-performing convolutional and recurrent networks.",
+      "first_published": "2016-11-05",
+      "authors": [{"name": "Barret Zoph"}, {"name": "Quoc V. Le"}],
+      "arxiv_id": "1611.01578v2",
+      "venue": "ICLR",
+      "citation_count": 10200,
+      "source": "arxiv"
+    },
+    {
+      "title": "DARTS: Differentiable Architecture Search",
+      "abstract": "DARTS formulates neural architecture search in a continuous search space, enabling efficient gradient-based differentiable architecture search optimization.",
+      "first_published": "2018-06-24",
+      "authors": [{"name": "Hanxiao Liu"}, {"name": "Karen Simonyan"}, {"name": "Yiming Yang"}],
+      "arxiv_id": "1806.09055v2",
+      "venue": "ICLR",
+      "citation_count": 7900,
+      "source": "arxiv"
+    },
+    {
+      "title": "Neural Architecture Search: A Survey",
+      "abstract": "We provide a structured survey of neural architecture search across search spaces, reinforcement learning and differentiable optimization strategies, and performance estimation.",
+      "first_published": "2018-08-16",
+      "authors": [{"name": "Thomas Elsken"}, {"name": "Jan Hendrik Metzen"}, {"name": "Frank Hutter"}],
+      "arxiv_id": "1808.05377v3",
+      "venue": "Journal of Machine Learning Research",
+      "citation_count": 4800,
+      "source": "arxiv"
+    },
+    {
+      "title": "ReAct: Synergizing Reasoning and Acting in Language Models",
+      "abstract": "We explore ReAct, prompting autonomous large language model agents to interleave reasoning traces and external environment actions in a synergistic loop.",
+      "first_published": "2022-10-06",
+      "authors": [{"name": "Shunyu Yao"}, {"name": "Jeffrey Zhao"}, {"name": "Dian Yu"}, {"name": "Karthik Narasimhan"}],
+      "arxiv_id": "2210.03629v3",
+      "venue": "ICLR",
+      "citation_count": 5600,
+      "source": "arxiv"
+    },
+    {
+      "title": "Toolformer: Language Models Can Teach Themselves to Use Tools",
+      "abstract": "Toolformer trains large language model agents in a self-supervised manner to decide which external APIs and tools to invoke and how to incorporate tool outputs.",
+      "first_published": "2023-02-09",
+      "authors": [{"name": "Timo Schick"}, {"name": "Jane Dwivedi-Yu"}, {"name": "Roberto Dessi"}, {"name": " Roberta Raileanu"}],
+      "arxiv_id": "2302.04761v1",
+      "venue": "NeurIPS",
+      "citation_count": 3500,
+      "source": "arxiv"
+    },
+    {
+      "title": "A Survey on Large Language Model based Autonomous Agents",
+      "abstract": "This survey systematically reviews autonomous large language model agents, profiling, memory, planning, reasoning, acting, and tool use architectures.",
+      "first_published": "2023-08-22",
+      "authors": [{"name": "Lei Wang"}, {"name": "Chen Ma"}, {"name": "Xueyang Feng"}, {"name": "Ji-Rong Wen"}],
+      "doi": "10.1007/s11704-024-40231-1",
+      "arxiv_id": "2308.11432v6",
+      "venue": "Frontiers of Computer Science",
+      "citation_count": 2400,
+      "source": "crossref"
+    },
+    {
+      "title": "Adam: A Method for Stochastic Optimization",
+      "abstract": "We introduce Adam, an algorithm for first-order gradient-based optimization of stochastic objective functions based on adaptive estimates of lower-order moments.",
+      "first_published": "2014-12-22",
+      "authors": [{"name": "Diederik P. Kingma"}, {"name": "Jimmy Ba"}],
+      "arxiv_id": "1412.6980v9",
+      "venue": "ICLR",
+      "citation_count": 180000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift",
+      "abstract": "Training neural networks is complicated by shifting layer input distributions. Batch Normalization normalizes layer activations for each mini-batch to allow higher learning rates.",
+      "first_published": "2015-02-11",
+      "authors": [{"name": "Sergey Ioffe"}, {"name": "Christian Szegedy"}],
+      "arxiv_id": "1502.03167v3",
+      "venue": "ICML",
+      "citation_count": 57000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Dropout: A Simple Way to Prevent Neural Networks from Overfitting",
+      "abstract": "randomly dropping units along with their connections from neural networks during training prevents co-adaptation and significantly reduces overfitting.",
+      "first_published": "2014-06-01",
+      "authors": [{"name": "Nitish Srivastava"}, {"name": "Geoffrey Hinton"}, {"name": "Alex Krizhevsky"}, {"name": "Ruslan Salakhutdinov"}],
+      "doi": "10.5555/2627435.2670313",
+      "venue": "Journal of Machine Learning Research",
+      "citation_count": 49000,
+      "source": "crossref"
+    },
+    {
+      "title": "XGBoost: A Scalable Tree Boosting System",
+      "abstract": "We describe XGBoost, an end-to-end scalable gradient boosted decision tree system featuring sparsity-aware split finding and cache-aware out-of-core computation.",
+      "first_published": "2016-03-09",
+      "authors": [{"name": "Tianqi Chen"}, {"name": "Carlos Guestrin"}],
+      "doi": "10.1145/2939672.2939785",
+      "arxiv_id": "1603.02754v3",
+      "venue": "KDD",
+      "citation_count": 46000,
+      "source": "crossref"
+    },
+    {
+      "title": "MapReduce: Simplified Data Processing on Large Clusters",
+      "abstract": "MapReduce is a programming model and distributed runtime implementation for processing and generating terabyte-scale datasets across commodity cluster machines.",
+      "first_published": "2008-01-01",
+      "authors": [{"name": "Jeffrey Dean"}, {"name": "Sanjay Ghemawat"}],
+      "doi": "10.1145/1327452.1327492",
+      "venue": "Communications of the ACM",
+      "citation_count": 32000,
+      "source": "crossref"
+    },
+    {
+      "title": "In Search of an Understandable Consensus Algorithm",
+      "abstract": "Raft is a consensus algorithm for managing a replicated state machine log across distributed servers with leader election and log replication safety.",
+      "first_published": "2014-06-19",
+      "authors": [{"name": "Diego Ongaro"}, {"name": "John Ousterhout"}],
+      "doi": "10.5555/2643634.2643666",
+      "venue": "USENIX ATC",
+      "citation_count": 5100,
+      "source": "crossref"
+    },
+    {
+      "title": "A Unified Approach to Interpreting Model Predictions",
+      "abstract": "We present SHAP (SHapley Additive exPlanations), assigning each feature an additive game-theoretic importance value for interpreting black-box model predictions.",
+      "first_published": "2017-05-22",
+      "authors": [{"name": "Scott M. Lundberg"}, {"name": "Su-In Lee"}],
+      "arxiv_id": "1705.07874v2",
+      "venue": "NeurIPS",
+      "citation_count": 29000,
+      "source": "arxiv"
+    },
+    {
+      "title": "Spanner: Google's Globally-Distributed Database",
+      "abstract": "Spanner is a scalable, multi-version, globally-distributed, and synchronously-replicated database using TrueTime atomic clock uncertainty bounds for external consistency.",
+      "first_published": "2013-08-01",
+      "authors": [{"name": "James C. Corbett"}, {"name": "Jeffrey Dean"}, {"name": "Michael Epstein"}, {"name": "Sanjay Ghemawat"}],
+      "doi": "10.1145/2491245",
+      "venue": "ACM Transactions on Computer Systems",
+      "citation_count": 4800,
+      "source": "crossref"
+    }
+  ]
 }
