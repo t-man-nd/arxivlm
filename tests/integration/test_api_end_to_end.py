@@ -7,8 +7,9 @@ import io
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import polars as pl
@@ -16,13 +17,17 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from arxivlm.api.main import app, create_app
 from arxivlm.core.config import Settings
+from arxivlm.core.errors import RateLimitError, SourceError
 from arxivlm.core.schemas import AuthorIn, Page, PaperIn, QueryPlan, RawPaper
 from arxivlm.db.models import Base
 from arxivlm.db.session import create_engine, dispose_engine
+from arxivlm.llm.budget import record_usage
 from arxivlm.llm.client import LLMClient
+from arxivlm.llm.tools import compute_dataset_stats, count_by_year, get_papers, search_within
 from arxivlm.pipeline.embed import DeterministicHashEmbedder
 
 pytestmark = pytest.mark.integration
@@ -358,3 +363,283 @@ async def test_fastapi_end_to_end_search_export_watch_versioning_ask_and_system_
         recall_data = r_recall.json()
         assert isinstance(recall_data, dict)
         assert "metrics" in recall_data or "baseline" in recall_data
+
+
+async def test_api_edge_cases_exports_404_budget_429_sql_tools_and_htmx_ui(
+    clean_db: None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = clean_db
+    settings = Settings(
+        gemini_api_key=None,
+        export_dir=str(tmp_path / "exports_edge"),
+        relevance_tau=0.15,
+        min_local_coverage=2,
+        llm_max_cost_usd_per_query=0.05,
+        llm_daily_budget_usd=0.10,
+    )
+    fake_adapter = MutableFakeAdapter(_initial_fake_papers())
+    embedder = DeterministicHashEmbedder(dim=384)
+
+    test_app = create_app(
+        settings=settings,
+        adapters=[fake_adapter],
+        embedder=embedder,
+        llm_client=LLMClient(settings=settings),
+    )
+
+    @test_app.get("/_test/rate-limit")
+    async def _raise_rate_limit() -> None:
+        raise RateLimitError("arxiv", "Simulated upstream 429", retry_after=3.0)
+
+    @test_app.get("/_test/source-error")
+    async def _raise_source_error() -> None:
+        raise SourceError("openalex", "Simulated upstream 502")
+
+    unknown_qid = uuid4()
+
+    async with httpx.AsyncClient(
+        transport=ASGITransport(app=test_app),
+        base_url="http://test",
+    ) as client:
+        # 1. Domain exception mappings: 404 NotFoundError, 429 RateLimitError, 502 SourceError
+        for path in (
+            f"/search/{unknown_qid}",
+            f"/search/{unknown_qid}/papers",
+            f"/search/{unknown_qid}/stats",
+            f"/search/{unknown_qid}/versions",
+            f"/search/{unknown_qid}/dataset",
+            f"/ui/workspace/{unknown_qid}",
+        ):
+            r_missing = await client.get(path)
+            assert r_missing.status_code == 404
+
+        assert (await client.post(f"/queries/{unknown_qid}/watch", json={"interval_hours": 24})).status_code == 404
+        assert (await client.post("/watches/999999/run")).status_code == 404
+        assert (
+            await client.post("/ask", json={"query_id": str(unknown_qid), "question": "Missing query?"})
+        ).status_code == 404
+        assert (await client.get("/_test/rate-limit")).status_code == 429
+        assert (await client.get("/_test/source-error")).status_code == 502
+
+        # 2. Async background crawl (wait=False -> 202), then poll until ready, then cache-hit 200
+        r_async = await client.post(
+            "/search",
+            json={
+                "query": "Machine learning research trends",
+                "year_from": 2022,
+                "year_to": 2026,
+                "max_papers": 50,
+                "wait": False,
+            },
+        )
+        assert r_async.status_code == 202
+        qid = UUID(str(r_async.json()["query_id"]))
+
+        for _ in range(40):
+            st = (await client.get(f"/search/{qid}")).json()
+            if st.get("state") == "ready":
+                break
+            await asyncio.sleep(0.05)
+        assert st.get("state") == "ready"
+
+        # Cache hit returns 200 immediately without re-crawling
+        r_cached = await client.post(
+            "/search",
+            json={
+                "query": "Machine learning research trends",
+                "year_from": 2022,
+                "year_to": 2026,
+                "max_papers": 50,
+                "wait": False,
+            },
+        )
+        assert r_cached.status_code == 200
+        assert r_cached.json()["state"] == "ready"
+
+        # 3. CSV & JSONL API downloads, invalid format 422, unknown version 404, and paper sorting
+        r_csv = await client.get(f"/search/{qid}/dataset", params={"format": "csv"})
+        assert r_csv.status_code == 200
+        assert "text/csv" in r_csv.headers.get("content-type", "")
+        df_csv = pl.read_csv(io.BytesIO(r_csv.content))
+        assert df_csv.height == 4
+
+        r_jsonl = await client.get(f"/search/{qid}/dataset", params={"format": "jsonl"})
+        assert r_jsonl.status_code == 200
+        df_jsonl = pl.read_ndjson(io.BytesIO(r_jsonl.content))
+        assert df_jsonl.height == 4
+
+        r_bad_fmt = await client.get(f"/search/{qid}/dataset", params={"format": "xlsx"})
+        assert r_bad_fmt.status_code == 422
+
+        r_bad_ver = await client.get(f"/search/{qid}/papers", params={"version": 99})
+        assert r_bad_ver.status_code == 404
+
+        r_by_year = await client.get(f"/search/{qid}/papers", params={"sort": "year"})
+        assert r_by_year.status_code == 200
+        years_desc = [int(item["first_published"][:4]) for item in r_by_year.json()["items"]]
+        assert years_desc == sorted(years_desc, reverse=True)
+
+        r_by_cites = await client.get(f"/search/{qid}/papers", params={"sort": "citations"})
+        assert r_by_cites.status_code == 200
+        cites_desc = [int(item["citation_count"]) for item in r_by_cites.json()["items"]]
+        assert cites_desc == sorted(cites_desc, reverse=True)
+
+        # 4. Streaming /ask response (SSE chunk + done events)
+        r_ask_stream = await client.post(
+            "/ask",
+            json={"query_id": str(qid), "question": "Summarize the top papers", "stream": True},
+        )
+        assert r_ask_stream.status_code == 200
+        assert "text/event-stream" in r_ask_stream.headers.get("content-type", "")
+        assert "event: chunk" in r_ask_stream.text
+        assert "event: done" in r_ask_stream.text
+
+        # 5. Direct SQL tools verification (search_within, get_papers, year bounds, pre-snapshot fallback)
+        engine = create_engine()
+        factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as db:
+            found = await search_within(db, qid, "quantization", limit=5, version_num=1)
+            assert len(found) >= 1
+            assert "Quantization" in found[0]["title"] or "quantization" in (found[0]["abstract"] or "").lower()
+            assert await search_within(db, qid, "   ", limit=5) == []
+
+            target_pid = found[0]["id"]
+            fetched_papers = await get_papers(db, qid, [target_pid, "not-a-valid-uuid"], version_num=1)
+            assert len(fetched_papers) == 1
+            assert fetched_papers[0]["id"] == target_pid
+            assert len(fetched_papers[0]["authors"]) >= 1
+            assert await get_papers(db, qid, ["invalid-uuid-only"]) == []
+
+            filtered_years = await count_by_year(db, qid, year_from=2023, year_to=2024, version_num=1)
+            assert all(2023 <= row["year"] <= 2024 for row in filtered_years)
+
+            # Delete snapshots temporarily on a separate query or test pre-snapshot live QueryResult path
+            await db.execute(text("DELETE FROM dataset_versions WHERE query_id = :qid"), {"qid": qid})
+            await db.commit()
+
+            live_stats = await compute_dataset_stats(db, qid)
+            assert live_stats["total_papers"] == 4
+            assert len(await search_within(db, qid, "survey", limit=5)) >= 1
+            assert len(await get_papers(db, qid, [target_pid])) == 1
+        await engine.dispose()
+
+        # Verify pre-snapshot live QueryResult fallback in GET /search/{id}/papers and /ui/workspace/{id}
+        r_live_papers = await client.get(f"/search/{qid}/papers")
+        assert r_live_papers.status_code == 200
+        assert len(r_live_papers.json()["items"]) == 4
+
+        r_live_ws = await client.get(f"/ui/workspace/{qid}")
+        assert r_live_ws.status_code == 200
+        assert "Machine Learning" in r_live_ws.text
+
+        # Verify S1 /eval/recall delegation when arxivlm.eval.benchmark module is present
+        fake_bench = SimpleNamespace(
+            get_recall_report=lambda baseline_path, queries_path: {
+                "status": "evaluated",
+                "query_count": 1,
+                "metrics": {"recall_at_20": 0.95, "ndcg_at_20": 0.91},
+            }
+        )
+        monkeypatch.setitem(__import__("sys").modules, "arxivlm.eval.benchmark", fake_bench)
+        r_delegated_recall = await client.get("/eval/recall")
+        assert r_delegated_recall.status_code == 200
+        assert r_delegated_recall.json()["status"] == "evaluated"
+        assert r_delegated_recall.json()["metrics"]["recall_at_20"] == 0.95
+        monkeypatch.delitem(__import__("sys").modules, "arxivlm.eval.benchmark", raising=False)
+
+        # Re-snapshot via force_refresh search so v1 exists again on qid
+        r_refresh = await client.post(
+            "/search",
+            json={
+                "query": "Machine learning research trends",
+                "year_from": 2022,
+                "year_to": 2026,
+                "max_papers": 50,
+                "force_refresh": True,
+                "wait": True,
+            },
+        )
+        assert r_refresh.status_code == 200
+        assert UUID(str(r_refresh.json()["query_id"])) == qid
+
+        # 6. HTMX UI routes (/ui/search, /ui/workspace/{id}, /ui/queries/{id}/watch, /ui/ask)
+        r_ui_search = await client.post(
+            "/ui/search",
+            data={
+                "query": "Machine learning research trends",
+                "year_from": "2022",
+                "year_to": "2026",
+                "max_papers": "50",
+            },
+        )
+        assert r_ui_search.status_code == 200
+        assert "text/html" in r_ui_search.headers.get("content-type", "")
+
+        r_ui_ws = await client.get(f"/ui/workspace/{qid}")
+        assert r_ui_ws.status_code == 200
+        assert "Machine Learning" in r_ui_ws.text
+
+        r_ui_watch = await client.post(f"/ui/queries/{qid}/watch", data={"interval_hours": "168"})
+        assert r_ui_watch.status_code == 200
+        assert "Watching" in r_ui_watch.text
+
+        r_ui_ask = await client.post(
+            "/ui/ask",
+            data={"query_id": str(qid), "question": "What venues appear most often?", "version": "1"},
+        )
+        assert r_ui_ask.status_code == 200
+        assert "NeurIPS" in r_ui_ask.text
+
+    # 7. S3 BudgetExceededError -> HTTP 429 on POST /ask (and graceful alert on POST /ui/ask)
+    keyed_settings = Settings(
+        gemini_api_key="configured-test-key",
+        export_dir=str(tmp_path / "exports_budget"),
+        llm_max_cost_usd_per_query=0.05,
+        llm_daily_budget_usd=0.10,
+    )
+    engine_b = create_engine()
+    factory_b = async_sessionmaker(bind=engine_b, class_=AsyncSession, expire_on_commit=False)
+    async with factory_b() as db_b:
+        await record_usage(
+            db_b,
+            query_id=qid,
+            operation="ask",
+            model=keyed_settings.llm_answer_model,
+            prompt_tokens=10_000,
+            completion_tokens=2_000,
+            cached_tokens=0,
+            cost_usd=0.25,
+            latency_ms=120,
+        )
+        await db_b.commit()
+    await engine_b.dispose()
+
+    budget_app = create_app(
+        settings=keyed_settings,
+        adapters=[fake_adapter],
+        embedder=embedder,
+        llm_client=LLMClient(settings=keyed_settings),
+    )
+    async with httpx.AsyncClient(
+        transport=ASGITransport(app=budget_app),
+        base_url="http://test",
+    ) as b_client:
+        r_over_budget = await b_client.post(
+            "/ask",
+            json={"query_id": str(qid), "question": "Does S3 block over-budget Gemini calls?"},
+        )
+        assert r_over_budget.status_code == 429
+        assert r_over_budget.json().get("error") == "budget_exceeded"
+
+        # Dataset download and SQL stats remain 100% available even when Gemini budget is exhausted!
+        assert (await b_client.get(f"/search/{qid}/stats")).status_code == 200
+        assert (await b_client.get(f"/search/{qid}/dataset", params={"format": "csv"})).status_code == 200
+
+        r_ui_over = await b_client.post(
+            "/ui/ask",
+            data={"query_id": str(qid), "question": "UI budget check", "version": ""},
+        )
+        assert r_ui_over.status_code == 200
+        assert "Budget Guardrail" in r_ui_over.text

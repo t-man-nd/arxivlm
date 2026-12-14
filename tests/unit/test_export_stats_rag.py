@@ -22,6 +22,7 @@ import arxivlm.export.dataset as export_dataset
 import arxivlm.llm.answer as llm_answer
 import arxivlm.llm.tools as llm_tools
 from arxivlm.core.config import Settings
+from arxivlm.core.errors import BudgetExceededError
 from arxivlm.core.schemas import PaperOut
 from arxivlm.export.dataset import (
     cleanup_expired_exports,
@@ -38,6 +39,7 @@ from arxivlm.llm.tools import (
     build_topic_clusters_from_items,
     compute_dataset_stats,
     count_by_year,
+    execute_stats_tool,
     get_papers,
     get_stats_tool_definitions,
     kmeans_numpy,
@@ -542,3 +544,174 @@ async def test_answer_question_llm_tool_calling_cache_control_and_citation_filte
     assert len(resp.citations) == 2
     cited_titles = [c["title"] for c in resp.citations]
     assert cited_titles == [papers[0].title, papers[1].title]
+
+
+# ---------------------------------------------------------------------------
+# 4. Edge-case unit verification (Mode: VERIFY)
+# ---------------------------------------------------------------------------
+
+
+def test_write_papers_export_rejects_invalid_format_and_cleanup_skips_dotfiles(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="Unsupported export format"):
+        write_papers_export(_sample_papers(1), out_dir=tmp_path, stem="bad", fmt="xlsx")  # type: ignore[arg-type]
+
+    now_ts = 1_800_000_000.0
+    dotfile = tmp_path / ".gitkeep"
+    dotfile.write_text("", encoding="utf-8")
+    os.utime(dotfile, (now_ts - 500 * 3600, now_ts - 500 * 3600))
+
+    assert cleanup_expired_exports(tmp_path, ttl_hours=1, now_ts=now_ts) == 0
+    assert dotfile.exists()
+
+
+def test_kmeans_numpy_and_topic_clusters_edge_cases() -> None:
+    # Empty 2D matrix
+    empty_labels, empty_centroids = kmeans_numpy(np.empty((0, 4), dtype=np.float32), k=4)
+    assert empty_labels.shape == (0,)
+    assert empty_centroids.shape == (0, 4)
+
+    # Non-2D input rejected
+    with pytest.raises(ValueError, match="2D"):
+        kmeans_numpy(np.array([1.0, 2.0, 3.0], dtype=np.float32), k=2)
+
+    # Identical duplicate vectors (zero-distance k-means++ & empty-cluster reassignment branch)
+    identical = np.ones((5, 3), dtype=np.float32)
+    dup_labels, dup_centroids = kmeans_numpy(identical, k=3, seed=7)
+    assert dup_labels.shape == (5,)
+    assert dup_centroids.shape == (3, 3)
+    assert not np.isnan(dup_centroids).any()
+
+    # Items with None embeddings, ISO string dates, int years, and None dates
+    mixed_items: list[dict[str, Any]] = [
+        {"id": "skip-none", "title": "No Embedding", "doi": None, "first_published": None, "embedding": None},
+        {
+            "id": "p1",
+            "title": "ISO Date Paper",
+            "doi": "10.1/iso",
+            "first_published": "2024-04-10",
+            "embedding": [1.0, 0.0],
+        },
+        {"id": "p2", "title": "Int Year Paper", "doi": "10.1/int", "first_published": 2022, "embedding": [0.98, 0.02]},
+        {"id": "p3", "title": "Undated Paper", "doi": None, "first_published": None, "embedding": [0.0, 1.0]},
+    ]
+    clusters = build_topic_clusters_from_items(mixed_items, k=2, recent_cutoff_year=2023)
+    assert sum(c["size"] for c in clusters) == 3
+
+    undated_only = [
+        {"id": "u1", "title": "Undated 1", "doi": None, "first_published": None, "embedding": [1.0, 0.0]},
+        {"id": "u2", "title": "Undated 2", "doi": None, "first_published": "invalid", "embedding": [0.0, 1.0]},
+    ]
+    undated_clusters = build_topic_clusters_from_items(undated_only, k=2)
+    assert len(undated_clusters) == 2
+    assert all(c["recent_share_pct"] == 0.0 for c in undated_clusters)
+
+
+async def test_execute_stats_tool_dispatches_all_tools_and_handles_unknown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    qid = uuid4()
+    session: Any = AsyncMock()
+
+    monkeypatch.setattr(llm_tools, "count_by_year", AsyncMock(return_value=[{"year": 2024, "count": 2}]))
+    monkeypatch.setattr(llm_tools, "top_venues", AsyncMock(return_value=[{"venue": "ICML", "count": 2}]))
+    monkeypatch.setattr(llm_tools, "top_authors", AsyncMock(return_value=[{"author": "Linh", "count": 2}]))
+    monkeypatch.setattr(llm_tools, "source_distribution", AsyncMock(return_value=[{"source": "arxiv", "count": 2}]))
+    monkeypatch.setattr(llm_tools, "top_cited_papers", AsyncMock(return_value=[{"title": "T", "citation_count": 10}]))
+    monkeypatch.setattr(llm_tools, "search_within", AsyncMock(return_value=[{"title": "Match"}]))
+    monkeypatch.setattr(llm_tools, "get_papers", AsyncMock(return_value=[{"id": str(UUID(int=1))}]))
+    monkeypatch.setattr(llm_tools, "topic_clusters", AsyncMock(return_value=[{"cluster_id": 0, "size": 2}]))
+
+    assert await execute_stats_tool(session, qid, "count_by_year", {"year_from": 2020, "year_to": 2025}) == [
+        {"year": 2024, "count": 2}
+    ]
+    assert await execute_stats_tool(session, qid, "top_venues", {"limit": 5}) == [{"venue": "ICML", "count": 2}]
+    assert await execute_stats_tool(session, qid, "top_authors", {"n": 5}) == [{"author": "Linh", "count": 2}]
+    assert await execute_stats_tool(session, qid, "source_distribution", {}) == [{"source": "arxiv", "count": 2}]
+    assert await execute_stats_tool(session, qid, "top_cited_papers", {"limit": 3}) == [
+        {"title": "T", "citation_count": 10}
+    ]
+    assert await execute_stats_tool(session, qid, "search_within", {"text_query": "neural", "limit": 4}) == [
+        {"title": "Match"}
+    ]
+    assert await execute_stats_tool(session, qid, "get_papers", {"paper_ids": [str(UUID(int=1))]}) == [
+        {"id": str(UUID(int=1))}
+    ]
+    assert await execute_stats_tool(session, qid, "topic_clusters", {"k": 3}) == [{"cluster_id": 0, "size": 2}]
+
+    unknown_res = await execute_stats_tool(session, qid, "drop_database_sql", {"sql": "DROP TABLE papers"})
+    assert "error" in unknown_res
+
+
+async def test_answer_question_empty_dataset_grouped_citations_and_budget_exceeded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    qid = uuid4()
+    empty_stats: dict[str, Any] = {
+        "total_papers": 0,
+        "by_year": [],
+        "top_venues": [],
+        "top_authors": [],
+        "sources": [],
+        "topic_clusters": [],
+    }
+    monkeypatch.setattr(llm_answer, "get_version_papers", AsyncMock(return_value=[]))
+    monkeypatch.setattr(llm_answer, "compute_dataset_stats", AsyncMock(return_value=empty_stats))
+
+    keyless_settings = Settings(gemini_api_key=None)
+    empty_vi = await answer_question(AsyncMock(), qid, "Có bao nhiêu bài báo?", settings=keyless_settings)
+    assert empty_vi.used_fallback is True
+    assert empty_vi.citations == []
+    assert "0 bài" in empty_vi.answer
+
+    empty_en = await answer_question(AsyncMock(), qid, "How many papers exist?", settings=keyless_settings)
+    assert empty_en.used_fallback is True
+    assert empty_en.citations == []
+    assert "0 papers" in empty_en.answer
+
+    # Multi-citation bracket group [1, 2, 888] & BudgetExceededError propagation
+    papers = _sample_papers(2)
+    monkeypatch.setattr(llm_answer, "get_version_papers", AsyncMock(return_value=papers))
+    monkeypatch.setattr(llm_answer, "compute_dataset_stats", AsyncMock(return_value={"total_papers": 2}))
+
+    class GroupedCitationClient:
+        settings = Settings(gemini_api_key="fake-key")
+
+        async def complete(self, session: Any, **kwargs: Any) -> Any:
+            _ = (session, kwargs)
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": [{"type": "text", "text": "Combined evidence [1, 2, 888] supports this."}],
+                            "tool_calls": None,
+                        }
+                    }
+                ]
+            }
+
+    grouped_resp = await answer_question(
+        AsyncMock(),
+        qid,
+        "Summarize combined evidence",
+        llm_client=GroupedCitationClient(),  # type: ignore[arg-type]
+        settings=Settings(gemini_api_key="fake-key"),
+    )
+    assert [c["index"] for c in grouped_resp.citations] == [1, 2]
+    assert "[1, 2]" in grouped_resp.answer
+    assert "888" not in grouped_resp.answer
+
+    class OverBudgetClient:
+        settings = Settings(gemini_api_key="fake-key")
+
+        async def complete(self, session: Any, **kwargs: Any) -> Any:
+            _ = (session, kwargs)
+            raise BudgetExceededError("Daily Gemini budget exceeded ($5.00)")
+
+    with pytest.raises(BudgetExceededError, match="Daily Gemini budget exceeded"):
+        await answer_question(
+            AsyncMock(),
+            qid,
+            "Will this exceed budget?",
+            llm_client=OverBudgetClient(),  # type: ignore[arg-type]
+            settings=Settings(gemini_api_key="fake-key"),
+        )
