@@ -121,6 +121,27 @@ class TestRankingMetricsMath:
         assert ndcg_at_k(ranked, targets, k=10) == pytest.approx(dcg_10 / idcg_3)
         assert ndcg_at_k(ranked, targets, k=20) == pytest.approx(dcg_20 / idcg_3)
 
+    def test_duplicate_ranked_ids_and_negative_k_and_all_misses(self) -> None:
+        targets = {"t1", "t2"}
+        # Duplicate "t1" at ranks 1, 2, 3 must only be credited once; "t2" appears at rank 5
+        dup_ranked = ["t1", "t1", "t1", "d1", "t2"]
+
+        assert recall_at_k(dup_ranked, targets, k=4) == pytest.approx(0.5)
+        assert precision_at_k(dup_ranked, targets, k=4) == pytest.approx(0.25)
+        idcg_two = 1.0 + (1.0 / math.log2(3))
+        assert ndcg_at_k(dup_ranked, targets, k=4) == pytest.approx(1.0 / idcg_two)
+
+        # At k=5, "t2" at rank 5 contributes 1/log2(6)
+        expected_dcg_5 = 1.0 + (1.0 / math.log2(6))
+        assert recall_at_k(dup_ranked, targets, k=5) == pytest.approx(1.0)
+        assert ndcg_at_k(dup_ranked, targets, k=5) == pytest.approx(expected_dcg_5 / idcg_two)
+
+        # Negative k and complete misses return 0.0
+        assert recall_at_k(dup_ranked, targets, k=-3) == 0.0
+        assert precision_at_k(dup_ranked, targets, k=-3) == 0.0
+        assert ndcg_at_k(dup_ranked, targets, k=-3) == 0.0
+        assert reciprocal_rank(["d1", "d2", "d3"], targets) == 0.0
+
 
 class TestBenchmarkSuiteStructure:
     """Validate benchmarks/recall_queries.json and benchmarks/baseline.json schema and diversity."""
@@ -412,3 +433,178 @@ class TestRecallEvaluatorAndRegressionGate:
             check=False,
         )
         assert fail_proc.returncode == 1
+
+    def test_check_regression_negative_custom_tolerance_nested_and_missing_metric(self) -> None:
+        nested_baseline = {
+            "metrics": {
+                "recall_at_10": 0.900,
+                "recall_at_20": 0.950,
+                "mrr": 0.880,
+                "ndcg_at_10": 0.870,
+            }
+        }
+        # Negative tolerance clamps to 0.0: any drop > 0 fails, while >= baseline passes
+        tiny_drop = {
+            "metrics": {
+                "recall_at_10": 0.8995,
+                "recall_at_20": 0.950,
+                "mrr": 0.880,
+                "ndcg_at_10": 0.870,
+            }
+        }
+        passed_neg, reasons_neg = check_regression(tiny_drop, nested_baseline, tolerance=-0.02)
+        assert passed_neg is False
+        assert any("recall_at_10" in r for r in reasons_neg)
+
+        improved = {
+            "metrics": {
+                "recall_at_10": 0.905,
+                "recall_at_20": 0.955,
+                "mrr": 0.880,
+                "ndcg_at_10": 0.870,
+            }
+        }
+        passed_imp, reasons_imp = check_regression(improved, nested_baseline, tolerance=-0.02)
+        assert passed_imp is True
+        assert reasons_imp == []
+
+        # Custom wider tolerance (0.05) permits a 0.03 drop
+        wider_drop = {
+            "recall_at_10": 0.870,
+            "recall_at_20": 0.925,
+            "mrr": 0.855,
+            "ndcg_at_10": 0.845,
+        }
+        passed_wide, reasons_wide = check_regression(wider_drop, nested_baseline, tolerance=0.05)
+        assert passed_wide is True
+        assert reasons_wide == []
+
+        # Missing gated metric in current_metrics fails cleanly
+        incomplete_current = {"recall_at_10": 0.910, "recall_at_20": 0.960, "mrr": 0.890}
+        passed_inc, reasons_inc = check_regression(incomplete_current, nested_baseline, tolerance=0.005)
+        assert passed_inc is False
+        assert any("ndcg_at_10" in r and "missing" in r for r in reasons_inc)
+
+    def test_get_recall_report_missing_and_placeholder_baseline_handling(self, tmp_path: Path) -> None:
+        mini_queries = tmp_path / "queries.json"
+        mini_queries.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "queries": [
+                        {
+                            "id": "q1",
+                            "query": "xu huong nghien cuu hoc may",
+                            "relevant_keys": ["pmid:12345678", "title:modern machine learning research trends"],
+                        }
+                    ],
+                    "corpus": [
+                        {
+                            "title": "Modern Machine Learning Research Trends",
+                            "abstract": None,
+                            "authors": [{"name": "Nguyen, Minh"}],
+                            "source": "openalex",
+                        },
+                        {
+                            "title": "Clinical Machine Learning Survey and Research Applications",
+                            "abstract": "Survey of machine learning research trends in biomedical informatics.",
+                            "pmid": "https://pubmed.ncbi.nlm.nih.gov/12345678/",
+                            "authors": [{"name": "Tran, Lan"}],
+                            "source": "pubmed",
+                        },
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        # Missing baseline file -> status='regression', passed=False, baseline.status='missing'
+        missing_baseline_path = tmp_path / "does_not_exist.json"
+        missing_report = get_recall_report(
+            baseline_path=missing_baseline_path,
+            queries_path=mini_queries,
+            embedder=DeterministicHashEmbedder(dim=64),
+        )
+        assert missing_report["passed"] is False
+        assert missing_report["status"] == "regression"
+        assert missing_report["baseline"]["status"] == "missing"
+        assert any("missing" in r for r in missing_report["regressions"])
+
+        # Placeholder baseline file -> passed=False, mentions 'placeholder'
+        placeholder_path = tmp_path / "placeholder_baseline.json"
+        placeholder_path.write_text(
+            json.dumps({"version": 1, "status": "placeholder", "tolerance": 0.01, "metrics": {}}),
+            encoding="utf-8",
+        )
+        placeholder_report = get_recall_report(
+            baseline_path=placeholder_path,
+            queries_path=mini_queries,
+            embedder=DeterministicHashEmbedder(dim=64),
+        )
+        assert placeholder_report["passed"] is False
+        assert any("placeholder" in r for r in placeholder_report["regressions"])
+
+    def test_evaluate_recall_benchmark_empty_filters_and_invalid_json_edges(self, tmp_path: Path) -> None:
+        # Empty queries & corpus returns zeroed macro metrics safely
+        empty_path = tmp_path / "empty.json"
+        empty_path.write_text(json.dumps({"version": 1, "queries": [], "corpus": []}), encoding="utf-8")
+        empty_res = evaluate_recall_benchmark(
+            queries_path=empty_path,
+            embedder=DeterministicHashEmbedder(dim=64),
+        )
+        assert empty_res["query_count"] == 0
+        assert empty_res["corpus_size"] == 0
+        assert empty_res["metrics"]["recall_at_10"] == 0.0
+        assert empty_res["metrics"]["ndcg_at_10"] == 0.0
+
+        # Year filters and unresolved relevant_keys handled deterministically
+        filtered_path = tmp_path / "filtered.json"
+        filtered_path.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "queries": [
+                        {
+                            "id": "q-year",
+                            "query": "graph neural networks survey",
+                            "filters": {"year_from": 2022, "year_to": 2024},
+                            "relevant_keys": ["arxiv:2301.00001v2", "10.9999/nonexistent"],
+                        }
+                    ],
+                    "corpus": [
+                        {
+                            "title": "Graph Neural Networks Survey",
+                            "abstract": "Recent overview of graph neural networks.",
+                            "first_published": "2023-05-10",
+                            "arxiv_id": "2301.00001v1",
+                            "source": "arxiv",
+                        },
+                        {
+                            "title": "Graph Neural Networks Survey",
+                            "abstract": "Older 2019 overview of graph neural networks.",
+                            "first_published": "2019-03-01",
+                            "arxiv_id": "1901.00009",
+                            "source": "arxiv",
+                        },
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        filtered_res = evaluate_recall_benchmark(
+            queries_path=filtered_path,
+            embedder=DeterministicHashEmbedder(dim=64),
+        )
+        assert filtered_res["metrics"]["recall_at_10"] == pytest.approx(0.5)
+        assert filtered_res["queries"][0]["top_ranked"] == ["2301.00001"]
+
+        # Malformed benchmark documents raise ValueError
+        bad_root = tmp_path / "bad_root.json"
+        bad_root.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+        with pytest.raises(ValueError, match="Expected JSON object"):
+            evaluate_recall_benchmark(queries_path=bad_root)
+
+        bad_fields = tmp_path / "bad_fields.json"
+        bad_fields.write_text(json.dumps({"queries": "not-a-list", "corpus": []}), encoding="utf-8")
+        with pytest.raises(ValueError, match="must contain 'queries' and 'corpus' lists"):
+            evaluate_recall_benchmark(queries_path=bad_fields)
