@@ -1,0 +1,41 @@
+<div>
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+    <strong>Grounded Answer</strong>
+    <span class="pill">Model: {{ ans.model }}{% if ans.used_fallback %} (Offline SQL Synthesis){% endif %}</span>
+  </div>
+  <div class="answer-box">{{ ans.answer }}</div>
+
+  {% if ans.citations %}
+    <div style="margin-top: 0.85rem;">
+      <strong>Verified Dataset Citations ({{ ans.citations|length }})</strong>
+      <table style="margin-top: 0.4rem;">
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Title</th>
+            <th>Venue / Year</th>
+            <th>Identifier</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in ans.citations %}
+            <tr>
+              <td><code>[{{ c.index }}]</code></td>
+              <td>{{ c.title }}</td>
+              <td>{{ c.venue or "—" }}{% if c.year %} ({{ c.year }}){% endif %}</td>
+              <td>
+                {% if c.doi %}
+                  <a href="https://doi.org/{{ c.doi }}" target="_blank" rel="noopener">{{ c.doi }}</a>
+                {% elif c.arxiv_id %}
+                  <a href="https://arxiv.org/abs/{{ c.arxiv_id }}" target="_blank" rel="noopener">arXiv:{{ c.arxiv_id }}</a>
+                {% else %}
+                  <code>{{ c.paper_id }}</code>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
